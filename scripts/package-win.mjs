@@ -61,6 +61,8 @@ console.log("\n[1/3] Packing the Electron app …");
 runNodeBin("electron-builder", [
   "--win",
   "--dir",
+  "--publish",
+  "never",
   "--config.directories.output=release",
 ]);
 
@@ -103,6 +105,8 @@ const targets = process.argv.includes("--portable-only") ? ["portable"] : ["nsis
 runNodeBin("electron-builder", [
   "--win",
   ...targets,
+  "--publish",
+  "never",
   "--prepackaged",
   staging,
   "--config.directories.output=release-build",
