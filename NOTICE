@@ -14,6 +14,8 @@ open-source projects:
 * ZigZag — open-source embroidery editor
   https://github.com/simpsoka/zigzag
   Licensed under the Apache License, Version 2.0.
+  The complete attribution notices retained from ZigZag's NOTICE file are
+  included in LICENSES/zigzag-NOTICE.txt.
   Used for: refined PP1 protocol behaviour and command flow, PEN lock-stitch
   encoding, machine error descriptions, PES/PEC/DST/EXP/JEF readers and thread
   palettes. Protocol facts and format layouts were ported to TypeScript and
