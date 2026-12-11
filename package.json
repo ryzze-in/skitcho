@@ -1,0 +1,39 @@
+{
+  "name": "skitcho",
+  "productName": "Skitcho",
+  "version": "0.1.0",
+  "description": "Standalone Windows controller for the Brother Skitch PP1 (Bluetooth upload, live preview, progress monitoring)",
+  "author": "ryzze.in",
+  "license": "Apache-2.0",
+  "private": true,
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run typecheck && electron-vite build",
+    "dist": "npm run build && node scripts/package-win.mjs",
+    "dist:portable": "npm run build && node scripts/package-win.mjs --portable-only",
+    "icons": "python scripts/make_icon.py",
+    "ui:smoke": "node scripts/ui-smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.5",
+    "@types/react-dom": "19.2.3",
+    "@types/web-bluetooth": "0.0.21",
+    "@vitejs/plugin-react": "5.1.1",
+    "electron": "39.2.6",
+    "electron-builder": "26.0.12",
+    "electron-vite": "4.0.1",
+    "playwright-core": "^1.66.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "resedit-cli": "^3.1.1",
+    "typescript": "5.9.3",
+    "vite": "7.2.4",
+    "vitest": "4.0.15",
+    "zustand": "5.0.9"
+  }
+}

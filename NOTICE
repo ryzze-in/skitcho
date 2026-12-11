@@ -1,0 +1,32 @@
+Skitcho
+Copyright 2026 ryzze.in
+
+This product includes software and knowledge derived from the following
+open-source projects:
+
+* Respira — Controller Software for the Brother PP-1 SKiTCH embroidery machine
+  https://github.com/jhbruhn/respira
+  Copyright Jan-Henrik Bruhn
+  Licensed under the Apache License, Version 2.0.
+  Used for: reverse-engineered Bluetooth LE protocol, upload sequence,
+  machine states, PEN stitch format.
+
+* ZigZag — open-source embroidery editor
+  https://github.com/simpsoka/zigzag
+  Licensed under the Apache License, Version 2.0.
+  Used for: refined PP1 protocol behaviour and command flow, PEN lock-stitch
+  encoding, machine error descriptions, PES/PEC/DST/EXP/JEF readers and thread
+  palettes. Protocol facts and format layouts were ported to TypeScript and
+  adapted for Skitcho.
+
+* pyembroidery
+  https://github.com/EmbroidePy/pyembroidery
+  Copyright (c) 2018 Tatarize
+  Licensed under the MIT License. The full MIT text is in
+  LICENSES/pyembroidery-MIT.txt.
+  Used for: PEC/PES file layout reference, PEC thread palette, JEF palette,
+  and test fixtures generated with the library.
+
+The Brother Skitch PP1 is a product of Brother Industries, Ltd. Skitcho is an
+independent community project and is not affiliated with or endorsed by
+Brother. "Brother" and "Skitch" are trademarks of their respective owners.

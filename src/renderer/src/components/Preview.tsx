@@ -1,0 +1,445 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  currentThreadBlock,
+  progressRatio,
+  sewnDesignIndex,
+  useAppStore,
+  usePlacement,
+} from "../store/useAppStore";
+import {
+  MachineStatus,
+  canMaskTrace,
+  canResume,
+  canStart,
+  statusInfo,
+} from "../lib/machine";
+import { designFitsFrame, frameSizeOf, FRAME_70, FRAME_100 } from "../lib/layout";
+import { formatMm } from "../lib/storage";
+import { CheckIcon, SparkleIcon, StitchIcon, TargetIcon, UploadIcon } from "./Icons";
+import { OpenFileButton } from "./OpenFileButton";
+
+function visibleColor(hex: string): string {
+  const value = hex.replace("#", "");
+  if (value.length !== 6) return hex;
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (luminance >= 0.23) return hex;
+  const mix = (channel: number) => Math.round(channel + (255 - channel) * 0.48);
+  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+}
+
+export function Preview() {
+  const design = useAppStore((state) => state.design);
+  const placement = usePlacement();
+  const frame = useAppStore((state) => state.frame);
+  const sewn = useAppStore(sewnDesignIndex);
+  const connection = useAppStore((state) => state.connection);
+  const mode = useAppStore((state) => state.mode);
+  const status = useAppStore((state) => state.status);
+  const machineError = useAppStore((state) => state.machineError);
+  const progress = useAppStore((state) => state.progress);
+  const patternInfo = useAppStore((state) => state.patternInfo);
+  const uploadState = useAppStore((state) => state.uploadState);
+  const uploadProgress = useAppStore((state) => state.uploadProgress);
+  const foreignPattern = useAppStore((state) => state.foreignPattern);
+  const currentThread = useAppStore(currentThreadBlock);
+  const ratio = useAppStore(progressRatio);
+  const setOffset = useAppStore((state) => state.setOffset);
+  const centerDesign = useAppStore((state) => state.centerDesign);
+  const setFrame = useAppStore((state) => state.setFrame);
+  const loadDemoDesign = useAppStore((state) => state.loadDemoDesign);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+  } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [view, setView] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      setView({
+        width: Math.max(0, entry.contentRect.width),
+        height: Math.max(0, entry.contentRect.height),
+      });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const frameSize = frameSizeOf(frame);
+  const transform = useMemo(() => {
+    if (view.width < 10 || view.height < 10) {
+      return { scale: 0, cx: 0, cy: 0 };
+    }
+    const margin = Math.min(78, Math.max(44, Math.min(view.width, view.height) * 0.1));
+    const scale = Math.min(
+      (view.width - margin * 2) / frameSize,
+      (view.height - margin * 2) / frameSize,
+    );
+    return { scale, cx: view.width / 2, cy: view.height / 2 };
+  }, [view.width, view.height, frameSize]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || transform.scale <= 0) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(view.width * dpr);
+    canvas.height = Math.round(view.height * dpr);
+    canvas.style.width = `${view.width}px`;
+    canvas.style.height = `${view.height}px`;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, view.width, view.height);
+
+    const { scale, cx, cy } = transform;
+    const half = (frameSize * scale) / 2;
+    const left = cx - half;
+    const top = cy - half;
+    const size = frameSize * scale;
+    const radius = 22;
+
+    // Hoop shadow and body.
+    context.save();
+    context.shadowColor = "rgba(0, 0, 0, 0.55)";
+    context.shadowBlur = 36;
+    context.shadowOffsetY = 16;
+    context.beginPath();
+    context.roundRect(left - 10, top - 10, size + 20, size + 20, radius + 8);
+    context.fillStyle = "#10151d";
+    context.fill();
+    context.restore();
+
+    context.beginPath();
+    context.roundRect(left - 10, top - 10, size + 20, size + 20, radius + 8);
+    context.strokeStyle = "rgba(146, 238, 204, 0.28)";
+    context.lineWidth = 1.2;
+    context.stroke();
+
+    context.beginPath();
+    context.roundRect(left, top, size, size, radius);
+    const fill = context.createLinearGradient(left, top, left + size, top + size);
+    fill.addColorStop(0, "#0e131a");
+    fill.addColorStop(1, "#0b0f15");
+    context.fillStyle = fill;
+    context.fill();
+    context.clip();
+
+    // 10 mm grid and center axes.
+    const step = 100 * scale;
+    context.lineWidth = 1;
+    context.strokeStyle = "rgba(255, 255, 255, 0.035)";
+    context.beginPath();
+    for (let x = cx + step; x < left + size; x += step) {
+      context.moveTo(x, top);
+      context.lineTo(x, top + size);
+    }
+    for (let x = cx - step; x > left; x -= step) {
+      context.moveTo(x, top);
+      context.lineTo(x, top + size);
+    }
+    for (let y = cy + step; y < top + size; y += step) {
+      context.moveTo(left, y);
+      context.lineTo(left + size, y);
+    }
+    for (let y = cy - step; y > top; y -= step) {
+      context.moveTo(left, y);
+      context.lineTo(left + size, y);
+    }
+    context.stroke();
+
+    context.strokeStyle = "rgba(146, 238, 204, 0.09)";
+    context.setLineDash([5, 7]);
+    context.beginPath();
+    context.moveTo(cx, top);
+    context.lineTo(cx, top + size);
+    context.moveTo(left, cy);
+    context.lineTo(left + size, cy);
+    context.stroke();
+    context.setLineDash([]);
+
+    // Design.
+    if (design) {
+      const toX = (x: number) => cx + (x + (placement?.layout.moveX ?? 0)) * scale;
+      const toY = (y: number) => cy - (y + (placement?.layout.moveY ?? 0)) * scale;
+      const drawPass = (sewnPass: boolean) => {
+        let pointIndex = 0;
+        design.blocks.forEach((block) => {
+          const color = visibleColor(block.color);
+          context.beginPath();
+          context.strokeStyle = color;
+          context.lineWidth = sewnPass ? 1.3 : 1;
+          context.globalAlpha = sewnPass ? 0.98 : 0.2;
+          for (const run of block.runs) {
+            let previous = run.points[0];
+            if (!previous) continue;
+            pointIndex += 1;
+            for (let i = 1; i < run.points.length; i++) {
+              const point = run.points[i]!;
+              pointIndex += 1;
+              const isSewn = pointIndex <= sewn;
+              if (isSewn === sewnPass) {
+                context.moveTo(toX(previous.x), toY(previous.y));
+                context.lineTo(toX(point.x), toY(point.y));
+              }
+              previous = point;
+            }
+          }
+          context.stroke();
+        });
+        context.globalAlpha = 1;
+      };
+      drawPass(false);
+      drawPass(true);
+    }
+
+    // Hoop inner edge and corner marks.
+    context.restore();
+    context.beginPath();
+    context.roundRect(left, top, size, size, radius);
+    context.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    context.lineWidth = 1;
+    context.stroke();
+    context.fillStyle = "rgba(255, 255, 255, 0.28)";
+    context.font = "600 11px 'Segoe UI Variable Text', 'Segoe UI', sans-serif";
+    context.fillText(`${frameSize / 10} mm`, left, top - 20);
+    context.textAlign = "right";
+    context.fillText(mode === "sim" ? "DEMO" : "STICKBEREICH", left + size, top - 20);
+    context.textAlign = "left";
+  }, [design, placement, frameSize, sewn, transform, view, mode]);
+
+  const dot = (() => {
+    if (connection !== "connected" || transform.scale <= 0) return null;
+    if (status === MachineStatus.Initial) return null;
+    const hasPosition =
+      progress.currentStitch > 0 ||
+      status === MachineStatus.Sewing ||
+      status === MachineStatus.Pause ||
+      status === MachineStatus.ColorChangeWait ||
+      status === MachineStatus.SewingInterruption ||
+      status === MachineStatus.SewingComplete;
+    if (!hasPosition) return null;
+    return {
+      left: transform.cx + progress.positionX * transform.scale,
+      top: transform.cy - progress.positionY * transform.scale,
+      stitch: progress.currentStitch,
+    };
+  })();
+
+  const info = statusInfo(status);
+  const needsHoming = status === MachineStatus.Initial || machineError === 0x72;
+  const hint = (() => {
+    if (uploadState === "uploading") return `Design wird übertragen – ${uploadProgress} %`;
+    if (connection !== "connected") return "Offline-Vorschau. Verbinde die Skitch, um zu sticken.";
+    if (needsHoming) return "Rahmen abnehmen und die Accept-Taste am Gerät drücken.";
+    if (!design) return "Öffne eine Stickdatei oder lade die Beispiel-Blume.";
+    if (foreignPattern) return "Auf der Maschine liegt ein anderes Design. Übertrage dein Design, um die Vorschau zu synchronisieren.";
+    if (uploadState !== "done") return "Ziehe das Design an die gewünschte Position und übertrage es dann.";
+    if (canResume(status)) return "Pausiert. Am Gerät Start/Pause drücken oder „Weitersticken“ wählen.";
+    if (status === MachineStatus.Sewing) {
+      const total = patternInfo.totalStitches || design.stitchCount;
+      return `Live · Stich ${progress.currentStitch.toLocaleString("de-DE")} von ${total.toLocaleString("de-DE")} · Faden ${currentThread + 1}`;
+    }
+    if (canStart(status) && status === MachineStatus.MaskTraceComplete) {
+      return "Rahmenprüfung erfolgreich. Jetzt am Gerät oder in der App starten.";
+    }
+    if (canMaskTrace(status, progress.currentStitch > 0)) {
+      return "Rahmen prüfen, damit die Maschine den Stickbereich abfahren kann.";
+    }
+    if (status === MachineStatus.SewingComplete) return "Fertig gestickt. Rahmen abnehmen oder erneut starten.";
+    return info.hint;
+  })();
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!design || uploadState === "uploading" || event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button")) return;
+    dragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: useAppStore.getState().offsetX,
+      offsetY: useAppStore.getState().offsetY,
+    };
+    setDragging(true);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || transform.scale <= 0) return;
+    const dx = (event.clientX - drag.startX) / transform.scale;
+    const dy = (event.clientY - drag.startY) / transform.scale;
+    setOffset(drag.offsetX + dx, drag.offsetY - dy);
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setDragging(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const fits70 = design ? designFitsFrame(design.bounds, FRAME_70) : true;
+  const fits100 = design ? designFitsFrame(design.bounds, FRAME_100) : true;
+
+  return (
+    <div className="preview-card">
+      <div className="preview-toolbar">
+        <div className="frame-select">
+          <span className="toolbar-label">Rahmen</span>
+          <div className="segmented">
+            <button
+              type="button"
+              className={frame === FRAME_70 ? "seg active" : "seg"}
+              onClick={() => setFrame(FRAME_70)}
+              disabled={!fits70}
+              title={!fits70 ? "Design passt nicht in den 70-mm-Rahmen" : undefined}
+            >
+              70 <span>mm</span>
+            </button>
+            <button
+              type="button"
+              className={frame === FRAME_100 ? "seg active" : "seg"}
+              onClick={() => setFrame(FRAME_100)}
+              disabled={!fits100}
+            >
+              100 <span>mm</span>
+            </button>
+          </div>
+        </div>
+        <div className="placement-note">
+          <StitchIcon size={16} />
+          <span>Design im Rahmen ziehen</span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-icon btn-quiet"
+          onClick={centerDesign}
+          disabled={!design}
+          title="Design mittig ausrichten"
+        >
+          <TargetIcon size={18} />
+        </button>
+      </div>
+
+      {needsHoming ? (
+        <div className="preview-alert">
+          <span className="pulse-dot" />
+          <div>
+            <strong>Maschine aufstellen</strong>
+            <span>Rahmen abnehmen, Accept-Taste am Gerät drücken und warten.</span>
+          </div>
+        </div>
+      ) : null}
+
+      {foreignPattern && uploadState !== "uploading" ? (
+        <div className="preview-alert alert-neutral">
+          <span className="alert-badge">HINWEIS</span>
+          <div>
+            <strong>Anderes Design auf der Maschine</strong>
+            <span>Sende dein Design, um die Vorschau mit der Maschine zu synchronisieren.</span>
+          </div>
+        </div>
+      ) : null}
+
+      <div
+        ref={containerRef}
+        className={`preview-stage ${dragging ? "is-dragging" : ""}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDoubleClick={centerDesign}
+      >
+        <canvas ref={canvasRef} className="preview-canvas" />
+
+        {!design ? (
+          <div className="preview-empty">
+            <div className="empty-icon">
+              <StitchIcon size={34} />
+            </div>
+            <h3>Dein Stickbereich ist leer</h3>
+            <p>Öffne eine Brother-Datei oder probiere die Demo-Blume direkt im Stickrahmen.</p>
+            <div className="empty-actions">
+              <OpenFileButton className="btn btn-primary">
+                <span>Stickdatei öffnen</span>
+              </OpenFileButton>
+              <button type="button" className="btn btn-quiet" onClick={loadDemoDesign}>
+                <SparkleIcon size={17} />
+                Beispiel-Blume
+              </button>
+            </div>
+            <span className="formats">PES · PEC · DST · EXP · JEF</span>
+          </div>
+        ) : null}
+
+        {dot ? (
+          <div className="needle-position" style={{ left: dot.left, top: dot.top }}>
+            <span className="needle-pulse" />
+            <span className="needle-cross cross-x" />
+            <span className="needle-cross cross-y" />
+            <span className="needle-core" />
+            <span className="needle-label">Stich {dot.stitch.toLocaleString("de-DE")}</span>
+          </div>
+        ) : null}
+
+        {uploadState === "uploading" ? (
+          <div className="upload-overlay">
+            <div className="upload-card">
+              <span className="upload-icon">
+                <UploadIcon size={24} />
+              </span>
+              <strong>Design wird übertragen</strong>
+              <span>{uploadProgress} %</span>
+              <div className="progress-track">
+                <span style={{ width: `${uploadProgress}%` }} />
+              </div>
+              <small>Bitte die App und die Skitch verbunden lassen.</small>
+            </div>
+          </div>
+        ) : null}
+
+        {mode === "sim" ? <span className="stage-badge">DEMO-MODUS</span> : null}
+        {connection === "disconnected" ? <span className="stage-badge neutral">OFFLINE-VORSCHAU</span> : null}
+        {status === MachineStatus.SewingComplete ? (
+          <div className="complete-badge">
+            <CheckIcon size={16} /> Fertig
+          </div>
+        ) : null}
+      </div>
+
+      <div className="preview-footer">
+        <div className="hint-row">
+          <span className={`hint-dot tone-${info.tone}`} />
+          <span>{hint}</span>
+        </div>
+        <div className="tiny-meta">
+          {design ? <span>{formatMm(designWidth(design))} × {formatMm(designHeight(design))}</span> : null}
+          {design ? <span>{design.blocks.length} Fäden</span> : null}
+          <span>{ratio > 0 ? `${Math.round(ratio * 100)} %` : "0 %"}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function designWidth(design: { bounds: { minX: number; maxX: number } }): number {
+  return design.bounds.maxX - design.bounds.minX;
+}
+
+function designHeight(design: { bounds: { minY: number; maxY: number } }): number {
+  return design.bounds.maxY - design.bounds.minY;
+}

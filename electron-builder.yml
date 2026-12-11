@@ -1,0 +1,32 @@
+appId: in.ryzze.skitcho
+productName: Skitcho
+copyright: Copyright (c) 2026 ryzze.in
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - build/icon.png
+  - package.json
+asar: true
+compression: maximum
+npmRebuild: false
+win:
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch: x64
+    - target: portable
+      arch: x64
+  icon: build/icon.ico
+  artifactName: ${productName}-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Skitcho
+  artifactName: ${productName}-Setup-${version}.${ext}
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
