@@ -37,8 +37,7 @@ import { readDesign } from "../lib/formats/read";
 import {
   FRAME_70,
   FRAME_100,
-  clampOffset,
-  computePlacement,
+  absolutePlacement,
   designFitsFrame,
   frameSizeOf,
 } from "../lib/layout";
@@ -46,9 +45,18 @@ import { createDemoDesign } from "../lib/demo";
 import {
   IDENTITY_TRANSFORM,
   normalizeTransform,
-  transformDesign,
   type DesignTransform,
 } from "../lib/transform";
+import {
+  arrangeItems,
+  centerItems,
+  clampAllItems,
+  clampItemOffset,
+  composeItems,
+  createDesignItem,
+  itemTransformedDesign,
+  type DesignItem,
+} from "../lib/job";
 import {
   clearStoredJob,
   loadStoredJob,
@@ -86,17 +94,15 @@ interface AppState {
   patternUuid: string | null;
   foreignPattern: boolean;
 
-  /** The effective (transformed) design shown on screen and sent to the machine. */
+  /** Combined, absolute design shown on screen and sent to the machine. */
   design: Design | null;
-  /** Original file geometry before the user's transform. */
-  sourceDesign: Design | null;
-  transform: DesignTransform;
   pen: PenData | null;
+  items: DesignItem[];
+  selectedItemId: string | null;
+  blockOrder: string[];
   fileName: string | null;
   fileSize: number;
   frame: number;
-  offsetX: number;
-  offsetY: number;
   uploadState: UploadState;
   uploadProgress: number;
 
@@ -117,14 +123,21 @@ interface AppState {
   cancelPicker: () => void;
 
   loadDesignBytes: (bytes: Uint8Array, fileName: string) => void;
+  addDesignFiles: (files: Array<{ bytes: Uint8Array; fileName: string }>) => void;
   loadDemoDesign: () => void;
+  clearJob: () => void;
+  selectDesignItem: (id: string) => void;
+  removeDesignItem: (id: string) => void;
+  setItemOffset: (id: string, x: number, y: number) => void;
   setFrame: (frame: number) => void;
-  setOffset: (x: number, y: number) => void;
   centerDesign: () => void;
+  arrangeDesigns: () => void;
   toggleMirror: (axis: "x" | "y") => void;
   rotateDesign: (degrees: number) => void;
+  setRotation: (degrees: number) => void;
   scaleDesign: (factor: number) => void;
   resetDesignTransform: () => void;
+  moveColorBlock: (index: number, delta: number) => void;
 
   uploadDesign: () => Promise<void>;
   startMaskTrace: () => Promise<void>;
@@ -265,76 +278,228 @@ export const useAppStore = create<AppState>((set, get) => {
     schedulePoll(tick, 400);
   };
 
+  const recomposeJob = (
+    items: DesignItem[],
+    blockOrder: string[],
+    frame: number,
+    selectedItemId: string | null,
+    uploadState: UploadState = "idle",
+    autoArrangeOnOverflow = false,
+  ) => {
+    if (items.length === 0) {
+      set({
+        items: [],
+        selectedItemId: null,
+        blockOrder: [],
+        design: null,
+        pen: null,
+        fileName: null,
+        fileSize: 0,
+        uploadState: "idle",
+        uploadProgress: 0,
+      });
+      return null;
+    }
+
+    let working = items;
+    let composed = composeItems(working, blockOrder);
+    if (!designFitsFrame(composed.design.bounds, FRAME_100)) {
+      if (!autoArrangeOnOverflow) return null;
+      const arranged = arrangeItems(working, FRAME_100);
+      if (!arranged.fits) return null;
+      working = arranged.items;
+      composed = composeItems(working, blockOrder);
+      if (!designFitsFrame(composed.design.bounds, FRAME_100)) return null;
+    }
+
+    let targetFrame = frame;
+    if (!designFitsFrame(composed.design.bounds, targetFrame)) targetFrame = FRAME_100;
+    working = clampAllItems(working, targetFrame);
+    composed = composeItems(working, blockOrder);
+
+    const selected =
+      selectedItemId && working.some((item) => item.id === selectedItemId)
+        ? selectedItemId
+        : working[working.length - 1]!.id;
+    const pen = designToPen(composed.design).pen;
+    set({
+      items: working,
+      selectedItemId: selected,
+      blockOrder: composed.blockOrder,
+      design: composed.design,
+      pen,
+      fileName:
+        working.length === 1
+          ? working[0]!.fileName
+          : `Auftrag aus ${working.length} Designs`,
+      fileSize: working.reduce((sum, item) => sum + item.fileSize, 0),
+      frame: targetFrame,
+      uploadState,
+      uploadProgress: uploadState === "done" ? 100 : 0,
+    });
+    return composed;
+  };
+
   const adoptLoadedJob = (): void => {
     if (!lastJob) return;
     try {
-      const transform = normalizeTransform(lastJob.transform);
-      const design = transformDesign(lastJob.design, transform);
-      const pen = designToPen(design).pen;
-      set({
-        sourceDesign: lastJob.design,
-        transform,
-        design,
-        pen,
-        fileName: lastJob.fileName,
-        fileSize: 0,
-        frame: lastJob.frame,
-        offsetX: lastJob.offsetX,
-        offsetY: lastJob.offsetY,
-      });
+      const composed = recomposeJob(
+        lastJob.items,
+        lastJob.blockOrder,
+        lastJob.frame,
+        lastJob.items[0]?.id ?? null,
+        "idle",
+        true,
+      );
+      if (!composed) lastJob = null;
     } catch {
       lastJob = null;
     }
   };
 
-  const applyDesignTransform = (nextTransform: DesignTransform): boolean => {
+  const jobSignature = (items: DesignItem[], blockOrder: string[], frame: number): string =>
+    JSON.stringify({
+      frame,
+      blockOrder,
+      items: items.map((item) => ({
+        id: item.id,
+        offsetX: item.offsetX,
+        offsetY: item.offsetY,
+        transform: item.transform,
+      })),
+    });
+
+  const jobCanBeEdited = (): boolean => {
     const state = get();
-    if (!state.sourceDesign) return false;
     if (state.uploadState === "uploading") {
       notify("error", "Bitte warte, bis die laufende Übertragung abgeschlossen ist.");
       return false;
     }
-    const jobInProgress =
-      state.progress.currentStitch > 0 && state.status !== MachineStatus.SewingComplete;
     if (
       isBusyStatus(state.status) ||
       state.status === MachineStatus.MaskTraceLockWait ||
       state.status === MachineStatus.MaskTracing ||
-      jobInProgress
+      (state.progress.currentStitch > 0 && state.status !== MachineStatus.SewingComplete)
     ) {
       notify(
         "error",
-        "Die Ausrichtung kann während eines laufenden Auftrags nicht geändert werden. Übertrage das Design danach neu.",
+        "Der Auftrag kann während des Stickens nicht geändert werden. Beende oder pausiere den Auftrag zuerst.",
       );
       return false;
-    }
-
-    const transform = normalizeTransform(nextTransform);
-    const design = transformDesign(state.sourceDesign, transform);
-    if (!designFitsFrame(design.bounds, FRAME_100)) {
-      notify("error", "Das transformierte Design passt nicht mehr in den 100-mm-Rahmen.");
-      return false;
-    }
-    const frame = designFitsFrame(design.bounds, state.frame) ? state.frame : FRAME_100;
-    const offset = clampOffset(design, state.offsetX, state.offsetY, frame);
-    const pen = designToPen(design).pen;
-    const wasUploaded = state.uploadState === "done";
-    set({
-      design,
-      transform,
-      pen,
-      frame,
-      offsetX: offset.x,
-      offsetY: offset.y,
-      uploadState: "idle",
-      uploadProgress: 0,
-    });
-    if (wasUploaded) {
-      notify("info", "Ausrichtung geändert. Bitte das Design erneut übertragen.");
     }
     return true;
   };
 
+  const markJobChanged = (wasUploaded: boolean): void => {
+    if (wasUploaded) {
+      notify("info", "Auftrag geändert. Bitte das Design erneut übertragen.");
+    }
+  };
+
+  const appendDesignSources = (
+    sources: Array<{ fileName: string; fileSize: number; design: Design }>,
+  ): boolean => {
+    if (sources.length === 0) return false;
+    if (!jobCanBeEdited()) return false;
+    const state = get();
+    const wasUploaded = state.uploadState === "done";
+    const newItems = sources.map((source) =>
+      createDesignItem(
+        crypto.randomUUID(),
+        source.fileName,
+        source.fileSize,
+        source.design,
+      ),
+    );
+    let next = [...state.items, ...newItems];
+
+    if (state.items.length === 0 && newItems.length > 1) {
+      const arranged = arrangeItems(next, FRAME_100);
+      if (!arranged.fits) {
+        notify(
+          "error",
+          "Die Designs passen zusammen nicht in den 100-mm-Rahmen. Bitte einzeln hinzufügen und skalieren.",
+        );
+        return false;
+      }
+      next = arranged.items;
+    } else {
+      let index = 0;
+      next = next.map((item) => {
+        if (!newItems.some((entry) => entry.id === item.id)) return item;
+        const offset = clampItemOffset(
+          item,
+          state.items.length * 70 + index * 70,
+          state.items.length * 45 + index * 45,
+          state.frame,
+        );
+        index += 1;
+        return { ...item, offsetX: offset.x, offsetY: offset.y };
+      });
+    }
+
+    const selectedId = newItems[newItems.length - 1]!.id;
+    let composed = recomposeJob(next, state.blockOrder, state.frame, selectedId, "idle", true);
+    if (!composed) {
+      const arranged = arrangeItems(next, FRAME_100);
+      if (!arranged.fits) {
+        notify(
+          "error",
+          "Die Designs passen zusammen nicht in den 100-mm-Rahmen. Bitte weniger Designs verwenden oder sie verkleinern.",
+        );
+        return false;
+      }
+      composed = recomposeJob(arranged.items, state.blockOrder, FRAME_100, selectedId);
+      if (!composed) {
+        notify("error", "Die Designs konnten nicht angeordnet werden.");
+        return false;
+      }
+      notify("info", "Designs automatisch im 100-mm-Rahmen angeordnet.");
+    }
+
+    markJobChanged(wasUploaded);
+    notify(
+      "success",
+      sources.length === 1
+        ? `${sources[0]!.fileName} zum Auftrag hinzugefügt.`
+        : `${sources.length} Designs zum Auftrag hinzugefügt.`,
+    );
+    return true;
+  };
+
+  const applySelectedTransform = (nextTransform: DesignTransform): boolean => {
+    const state = get();
+    if (state.items.length === 0 || !jobCanBeEdited()) return false;
+    const wasUploaded = state.uploadState === "done";
+    const selectedId = state.selectedItemId ?? state.items[state.items.length - 1]!.id;
+    const nextItems = state.items.map((item) =>
+      item.id === selectedId
+        ? { ...item, transform: normalizeTransform(nextTransform) }
+        : item,
+    );
+    const composed = recomposeJob(nextItems, state.blockOrder, state.frame, selectedId);
+    if (!composed) {
+      notify("error", "Das transformierte Design passt nicht in den 100-mm-Rahmen.");
+      return false;
+    }
+    markJobChanged(wasUploaded);
+    return true;
+  };
+
+  const emptyJob = (): void => {
+    set({
+      items: [],
+      selectedItemId: null,
+      blockOrder: [],
+      design: null,
+      pen: null,
+      fileName: null,
+      fileSize: 0,
+      uploadState: "idle",
+      uploadProgress: 0,
+      foreignPattern: get().patternInfo.totalStitches > 0,
+    });
+  };
   const afterConnect = async (mode: Mode, info: MachineInfo): Promise<void> => {
     set({
       mode,
@@ -382,24 +547,28 @@ export const useAppStore = create<AppState>((set, get) => {
     const uuidString = uuid ? uuidToString(uuid) : null;
     const machineHasPattern = patternInfo.totalStitches > 0 || Boolean(uuid);
 
+    if (get().items.length === 0) adoptLoadedJob();
+
     let restoreJob: StoredJob | null = null;
     if (uuidString && lastJob && lastJob.uuid === uuidString) {
       restoreJob = lastJob;
     }
-    if (restoreJob && (!get().design || get().fileName === restoreJob.fileName)) {
-      try {
-        const transform = normalizeTransform(restoreJob.transform);
-        const design = transformDesign(restoreJob.design, transform);
-        const pen = designToPen(design).pen;
+    const currentMatchesJob =
+      restoreJob !== null &&
+      jobSignature(get().items, get().blockOrder, get().frame) ===
+        jobSignature(restoreJob.items, restoreJob.blockOrder, restoreJob.frame);
+
+    if (restoreJob && currentMatchesJob) {
+      const composed = recomposeJob(
+        restoreJob.items,
+        restoreJob.blockOrder,
+        restoreJob.frame,
+        restoreJob.items[0]?.id ?? null,
+        "done",
+        true,
+      );
+      if (composed) {
         set({
-          sourceDesign: restoreJob.design,
-          transform,
-          design,
-          pen,
-          fileName: restoreJob.fileName,
-          frame: restoreJob.frame,
-          offsetX: restoreJob.offsetX,
-          offsetY: restoreJob.offsetY,
           uploadState: "done",
           foreignPattern: false,
           patternUuid: uuidString,
@@ -414,7 +583,7 @@ export const useAppStore = create<AppState>((set, get) => {
             ? "Laufender Auftrag wiederhergestellt. Live-Vorschau aktiv."
             : "Letzter Auftrag wiederhergestellt.",
         );
-      } catch {
+      } else {
         lastJob = null;
         set({ uploadState: "idle", patternUuid: uuidString, foreignPattern: machineHasPattern });
       }
@@ -436,7 +605,6 @@ export const useAppStore = create<AppState>((set, get) => {
       }
     }
 
-    if (!get().design) adoptLoadedJob();
     startPolling();
   };
 
@@ -455,14 +623,13 @@ export const useAppStore = create<AppState>((set, get) => {
     foreignPattern: false,
 
     design: null,
-    sourceDesign: null,
-    transform: { ...IDENTITY_TRANSFORM },
     pen: null,
+    items: [],
+    selectedItemId: null,
+    blockOrder: [],
     fileName: null,
     fileSize: 0,
     frame: FRAME_70,
-    offsetX: 0,
-    offsetY: 0,
     uploadState: "idle",
     uploadProgress: 0,
 
@@ -615,118 +782,234 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     loadDesignBytes: (bytes: Uint8Array, fileName: string) => {
-      if (get().uploadState === "uploading") {
-        notify("error", "Bitte warte, bis die laufende Übertragung abgeschlossen ist.");
-        return;
-      }
-      try {
-        const design = readDesign(bytes, fileName);
-        const fits100 = designFitsFrame(design.bounds, FRAME_100);
-        if (!fits100) {
-          notify(
-            "error",
-            `Das Design ist zu groß (${(design.bounds.maxX - design.bounds.minX) / 10} × ${
-              (design.bounds.maxY - design.bounds.minY) / 10
-            } mm). Maximal 100 × 100 mm.`,
-          );
-          return;
+      get().addDesignFiles([{ bytes, fileName }]);
+    },
+
+    addDesignFiles: (files: Array<{ bytes: Uint8Array; fileName: string }>) => {
+      if (files.length === 0) return;
+      const sources: Array<{ fileName: string; fileSize: number; design: Design }> = [];
+      for (const file of files) {
+        try {
+          const design = readDesign(file.bytes, file.fileName);
+          if (!designFitsFrame(design.bounds, FRAME_100)) {
+            notify(
+              "error",
+              `${file.fileName}: Das Design ist zu groß (maximal 100 × 100 mm).`,
+            );
+            continue;
+          }
+          sources.push({
+            fileName: file.fileName,
+            fileSize: file.bytes.length,
+            design,
+          });
+        } catch (error) {
+          notify("error", `${file.fileName}: ${humanizeError(error)}`);
         }
-        const frame = designFitsFrame(design.bounds, FRAME_70) ? FRAME_70 : FRAME_100;
-        const { pen } = designToPen(design);
-        set({
-          design,
-          sourceDesign: design,
-          transform: { ...IDENTITY_TRANSFORM },
-          pen,
-          fileName,
-          fileSize: bytes.length,
-          frame,
-          offsetX: 0,
-          offsetY: 0,
-          uploadState: "idle",
-          uploadProgress: 0,
-          foreignPattern: get().foreignPattern,
-        });
-        notify(
-          "success",
-          `${design.name}: ${design.stitchCount.toLocaleString("de-DE")} Stiche, ${
-            design.blocks.length
-          } Farben geladen.`,
-        );
-      } catch (error) {
-        notify("error", humanizeError(error));
       }
+      if (sources.length > 0) appendDesignSources(sources);
     },
 
     loadDemoDesign: () => {
+      const design = createDemoDesign();
+      appendDesignSources([{ fileName: "demo-blume.pes", fileSize: 0, design }]);
+    },
+
+    clearJob: () => {
       if (get().uploadState === "uploading") {
         notify("error", "Bitte warte, bis die laufende Übertragung abgeschlossen ist.");
         return;
       }
-      const design = createDemoDesign();
-      const { pen } = designToPen(design);
-      set({
-        design,
-        sourceDesign: design,
-        transform: { ...IDENTITY_TRANSFORM },
-        pen,
-        fileName: "demo-blume.pes",
-        fileSize: 0,
-        frame: designFitsFrame(design.bounds, FRAME_70) ? FRAME_70 : FRAME_100,
-        offsetX: 0,
-        offsetY: 0,
-        uploadState: "idle",
-        uploadProgress: 0,
-      });
+      if (!jobCanBeEdited()) return;
+      emptyJob();
+      notify("info", "Auftrag geleert. Das zuletzt übertragene Design bleibt auf der Maschine.");
+    },
+
+    selectDesignItem: (id: string) => {
+      if (get().items.some((item) => item.id === id)) set({ selectedItemId: id });
+    },
+
+    removeDesignItem: (id: string) => {
+      if (!jobCanBeEdited()) return;
+      const state = get();
+      const wasUploaded = state.uploadState === "done";
+      const next = state.items.filter((item) => item.id !== id);
+      if (next.length === 0) {
+        emptyJob();
+        markJobChanged(wasUploaded);
+        return;
+      }
+      const nextSelected =
+        state.selectedItemId === id ? next[0]!.id : state.selectedItemId;
+      let composed = recomposeJob(next, state.blockOrder, state.frame, nextSelected);
+      if (!composed) {
+        const arranged = arrangeItems(next, FRAME_100);
+        if (!arranged.fits) {
+          notify("error", "Der verbleibende Auftrag passt nicht in den 100-mm-Rahmen.");
+          return;
+        }
+        composed = recomposeJob(arranged.items, state.blockOrder, FRAME_100, nextSelected);
+        if (!composed) {
+          notify("error", "Der Auftrag konnte nicht neu berechnet werden.");
+          return;
+        }
+      }
+      markJobChanged(wasUploaded);
+    },
+
+    setItemOffset: (id: string, x: number, y: number) => {
+      if (!jobCanBeEdited()) return;
+      const state = get();
+      const item = state.items.find((entry) => entry.id === id);
+      if (!item) return;
+      const offset = clampItemOffset(item, x, y, state.frame);
+      if (offset.x === item.offsetX && offset.y === item.offsetY) return;
+      const wasUploaded = state.uploadState === "done";
+      const next = state.items.map((entry) =>
+        entry.id === id ? { ...entry, offsetX: offset.x, offsetY: offset.y } : entry,
+      );
+      const composed = recomposeJob(next, state.blockOrder, state.frame, id);
+      if (!composed) {
+        notify("error", "Das Design passt an dieser Position nicht in den Rahmen.");
+        return;
+      }
+      markJobChanged(wasUploaded);
     },
 
     setFrame: (frame: number) => {
-      const { design, offsetX, offsetY } = get();
-      if (!design) return;
-      if (!designFitsFrame(design.bounds, frame)) {
-        notify("error", "Das Design passt nicht in den ausgewählten Rahmen.");
+      const state = get();
+      if (state.items.length === 0) {
+        set({ frame });
         return;
       }
-      const offset = clampOffset(design, offsetX, offsetY, frame);
-      set({ frame, offsetX: offset.x, offsetY: offset.y });
+      if (
+        state.items.some(
+          (item) => !designFitsFrame(itemTransformedDesign(item).bounds, frame),
+        )
+      ) {
+        notify("error", "Mindestens ein Design passt nicht in den ausgewählten Rahmen.");
+        return;
+      }
+      const wasUploaded = state.uploadState === "done";
+      const next = clampAllItems(state.items, frame);
+      const composed = recomposeJob(next, state.blockOrder, frame, state.selectedItemId);
+      if (!composed) {
+        notify("error", "Der Auftrag passt nicht in den ausgewählten Rahmen.");
+        return;
+      }
+      markJobChanged(wasUploaded);
     },
 
-    setOffset: (x: number, y: number) => {
-      const { design, frame, uploadState } = get();
-      if (!design || uploadState === "uploading") return;
-      const offset = clampOffset(design, x, y, frame);
-      set({ offsetX: offset.x, offsetY: offset.y });
+    centerDesign: () => {
+      if (!jobCanBeEdited()) return;
+      const state = get();
+      const wasUploaded = state.uploadState === "done";
+      const next = clampAllItems(centerItems(state.items), state.frame);
+      const composed = recomposeJob(next, state.blockOrder, state.frame, state.selectedItemId);
+      if (!composed) {
+        notify("error", "Der Auftrag konnte nicht zentriert werden.");
+        return;
+      }
+      markJobChanged(wasUploaded);
     },
 
-    centerDesign: () => set({ offsetX: 0, offsetY: 0 }),
+    arrangeDesigns: () => {
+      if (!jobCanBeEdited() || get().items.length === 0) return;
+      const state = get();
+      const wasUploaded = state.uploadState === "done";
+      let arranged = arrangeItems(state.items, state.frame);
+      let targetFrame = state.frame;
+      if (!arranged.fits) {
+        arranged = arrangeItems(state.items, FRAME_100);
+        targetFrame = FRAME_100;
+      }
+      if (!arranged.fits) {
+        notify(
+          "error",
+          "Die Designs passen nicht gemeinsam in den 100-mm-Rahmen. Bitte einzelne Designs verkleinern oder entfernen.",
+        );
+        return;
+      }
+      const composed = recomposeJob(
+        clampAllItems(arranged.items, targetFrame),
+        state.blockOrder,
+        targetFrame,
+        state.selectedItemId,
+      );
+      if (!composed) {
+        notify("error", "Die Designs konnten nicht angeordnet werden.");
+        return;
+      }
+      markJobChanged(wasUploaded);
+    },
 
     toggleMirror: (axis: "x" | "y") => {
-      const transform = get().transform;
-      if (axis === "x") {
-        applyDesignTransform({ ...transform, flipX: !transform.flipX });
-      } else {
-        applyDesignTransform({ ...transform, flipY: !transform.flipY });
-      }
+      const state = get();
+      const selected =
+        state.items.find((item) => item.id === state.selectedItemId) ?? state.items[0];
+      if (!selected) return;
+      applySelectedTransform(
+        axis === "x"
+          ? { ...selected.transform, flipX: !selected.transform.flipX }
+          : { ...selected.transform, flipY: !selected.transform.flipY },
+      );
     },
 
     rotateDesign: (degrees: number) => {
-      const transform = get().transform;
-      applyDesignTransform({
-        ...transform,
-        rotation: ((transform.rotation + degrees) % 360 + 360) % 360,
+      const state = get();
+      const selected =
+        state.items.find((item) => item.id === state.selectedItemId) ?? state.items[0];
+      if (!selected) return;
+      applySelectedTransform({
+        ...selected.transform,
+        rotation: ((selected.transform.rotation + degrees) % 360 + 360) % 360,
       });
     },
 
+    setRotation: (degrees: number) => {
+      const state = get();
+      const selected =
+        state.items.find((item) => item.id === state.selectedItemId) ?? state.items[0];
+      if (!selected) return;
+      applySelectedTransform({ ...selected.transform, rotation: degrees });
+    },
+
     scaleDesign: (delta: number) => {
-      const transform = get().transform;
-      applyDesignTransform({
-        ...transform,
-        scale: Math.round((transform.scale + delta) * 100) / 100,
+      const state = get();
+      const selected =
+        state.items.find((item) => item.id === state.selectedItemId) ?? state.items[0];
+      if (!selected) return;
+      applySelectedTransform({
+        ...selected.transform,
+        scale: Math.round((selected.transform.scale + delta) * 100) / 100,
       });
     },
 
     resetDesignTransform: () => {
-      applyDesignTransform({ ...IDENTITY_TRANSFORM });
+      applySelectedTransform({ ...IDENTITY_TRANSFORM });
+    },
+
+    moveColorBlock: (index: number, delta: number) => {
+      if (!jobCanBeEdited()) return;
+      const state = get();
+      const target = index + delta;
+      if (!state.design || target < 0 || target >= state.design.blocks.length) return;
+      const keys = state.design.blocks.map((block) => block.key).filter(Boolean) as string[];
+      if (keys.length !== state.design.blocks.length) return;
+      const swapped = [...keys];
+      [swapped[index], swapped[target]] = [swapped[target]!, swapped[index]!];
+      const wasUploaded = state.uploadState === "done";
+      const composed = recomposeJob(
+        state.items,
+        swapped,
+        state.frame,
+        state.selectedItemId,
+      );
+      if (!composed) {
+        notify("error", "Die Farbreihenfolge konnte nicht angewendet werden.");
+        return;
+      }
+      markJobChanged(wasUploaded);
     },
 
     uploadDesign: async () => {
@@ -748,12 +1031,7 @@ export const useAppStore = create<AppState>((set, get) => {
         return;
       }
 
-      const placement = computePlacement(
-        state.design,
-        state.offsetX,
-        state.offsetY,
-        state.frame,
-      );
+      const placement = absolutePlacement(state.design, state.frame);
       const uuid = randomUuid();
       pollPaused = true;
       set({ uploadState: "uploading", uploadProgress: 0, busy: true });
@@ -766,14 +1044,11 @@ export const useAppStore = create<AppState>((set, get) => {
         const progress = await driver.getProgress();
         const uuidString = uuidToString(uuid);
         lastJob = {
-          version: 2,
+          version: 3,
           uuid: uuidString,
-          fileName: state.fileName ?? "design.pes",
-          design: state.sourceDesign ?? state.design,
-          transform: state.transform,
+          items: state.items,
+          blockOrder: state.blockOrder,
           frame: state.frame,
-          offsetX: state.offsetX,
-          offsetY: state.offsetY,
           uploadedAt: Date.now(),
         };
         saveStoredJob(lastJob);
@@ -955,21 +1230,19 @@ export const useAppStore = create<AppState>((set, get) => {
 
 export function currentPlacement(state: AppState) {
   if (!state.design) return null;
-  return computePlacement(state.design, state.offsetX, state.offsetY, state.frame);
+  return absolutePlacement(state.design, state.frame);
 }
 
 export function usePlacement() {
-  const { design, offsetX, offsetY, frame } = useAppStore(
+  const { design, frame } = useAppStore(
     useShallow((state) => ({
       design: state.design,
-      offsetX: state.offsetX,
-      offsetY: state.offsetY,
       frame: state.frame,
     })),
   );
   return useMemo(
-    () => (design ? computePlacement(design, offsetX, offsetY, frame) : null),
-    [design, offsetX, offsetY, frame],
+    () => (design ? absolutePlacement(design, frame) : null),
+    [design, frame],
   );
 }
 

@@ -22,6 +22,12 @@ export interface ColorBlock {
   /** Optional thread name from the file. */
   label?: string;
   runs: StitchRun[];
+  /** Set for blocks of a combined multi-design job. */
+  itemId?: string;
+  itemName?: string;
+  sourceBlockIndex?: number;
+  /** Stable key used by the colour-order editor. */
+  key?: string;
 }
 
 export interface Design {

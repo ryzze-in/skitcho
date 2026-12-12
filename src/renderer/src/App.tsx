@@ -13,7 +13,7 @@ import { UploadIcon } from "./components/Icons";
 
 export default function App() {
   const init = useAppStore((state) => state.init);
-  const loadDesignBytes = useAppStore((state) => state.loadDesignBytes);
+  const addDesignFiles = useAppStore((state) => state.addDesignFiles);
   const [dragOver, setDragOver] = useState(false);
 
   useEffect(() => {
@@ -34,10 +34,15 @@ export default function App() {
       onDrop={async (event) => {
         event.preventDefault();
         setDragOver(false);
-        const file = event.dataTransfer.files?.[0];
-        if (!file) return;
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        loadDesignBytes(bytes, file.name);
+        const files = Array.from(event.dataTransfer.files ?? []);
+        if (files.length === 0) return;
+        const payload = await Promise.all(
+          files.map(async (file) => ({
+            bytes: new Uint8Array(await file.arrayBuffer()),
+            fileName: file.name,
+          })),
+        );
+        addDesignFiles(payload);
       }}
     >
       <Sidebar />

@@ -92,6 +92,32 @@ export function computePlacement(
   };
 }
 
+/**
+ * Placement for a design whose item coordinates are already absolute hoop
+ * coordinates. No additional machine move is required.
+ */
+export function absolutePlacement(design: Design, frame: number): Placement {
+  return {
+    frameSize: frameSizeOf(frame),
+    layout: {
+      moveX: 0,
+      moveY: 0,
+      sizeX: 100,
+      sizeY: 100,
+      rotate: 0,
+      flip: 0,
+      frame,
+      topLeftX: Math.round(design.bounds.minX),
+      topLeftY: Math.round(design.bounds.minY),
+      bottomRightX: Math.round(design.bounds.maxX),
+      bottomRightY: Math.round(design.bounds.maxY),
+      centerX: Math.round((design.bounds.minX + design.bounds.maxX) / 2),
+      centerY: Math.round((design.bounds.minY + design.bounds.maxY) / 2),
+    },
+    bounds: { ...design.bounds },
+  };
+}
+
 export function layoutPayload(layout: Layout): Uint8Array {
   const payload = new Uint8Array(24);
   const view = new DataView(payload.buffer);

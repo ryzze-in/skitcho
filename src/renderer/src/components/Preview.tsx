@@ -18,8 +18,10 @@ import { designFitsFrame, frameSizeOf, FRAME_70, FRAME_100 } from "../lib/layout
 import { formatMm } from "../lib/storage";
 import {
   CheckIcon,
+  CloseIcon,
   FlipHorizontalIcon,
   FlipVerticalIcon,
+  GridIcon,
   MinusIcon,
   PlusIcon,
   ResetIcon,
@@ -29,6 +31,8 @@ import {
   TargetIcon,
   UploadIcon,
 } from "./Icons";
+import { itemTransformedDesign, transformDesign } from "../lib/job";
+import { IDENTITY_TRANSFORM } from "../lib/transform";
 import { OpenFileButton } from "./OpenFileButton";
 import { transformLabel } from "../lib/transform";
 
@@ -60,19 +64,27 @@ export function Preview() {
   const foreignPattern = useAppStore((state) => state.foreignPattern);
   const currentThread = useAppStore(currentThreadBlock);
   const ratio = useAppStore(progressRatio);
-  const setOffset = useAppStore((state) => state.setOffset);
   const centerDesign = useAppStore((state) => state.centerDesign);
   const setFrame = useAppStore((state) => state.setFrame);
   const loadDemoDesign = useAppStore((state) => state.loadDemoDesign);
-  const designTransform = useAppStore((state) => state.transform);
+  const items = useAppStore((state) => state.items);
+  const selectedItemId = useAppStore((state) => state.selectedItemId);
+  const selectDesignItem = useAppStore((state) => state.selectDesignItem);
+  const removeDesignItem = useAppStore((state) => state.removeDesignItem);
+  const setItemOffset = useAppStore((state) => state.setItemOffset);
+  const arrangeDesigns = useAppStore((state) => state.arrangeDesigns);
   const toggleMirror = useAppStore((state) => state.toggleMirror);
   const rotateDesign = useAppStore((state) => state.rotateDesign);
+  const setRotation = useAppStore((state) => state.setRotation);
   const scaleDesign = useAppStore((state) => state.scaleDesign);
   const resetDesignTransform = useAppStore((state) => state.resetDesignTransform);
+  const selectedItem = items.find((item) => item.id === selectedItemId) ?? items[0] ?? null;
+  const designTransform = selectedItem?.transform ?? IDENTITY_TRANSFORM;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef<{
+    itemId: string;
     startX: number;
     startY: number;
     offsetX: number;
@@ -80,6 +92,7 @@ export function Preview() {
   } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [view, setView] = useState({ width: 0, height: 0 });
+  const lastDragUpdate = useRef(0);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -221,6 +234,34 @@ export function Preview() {
       };
       drawPass(false);
       drawPass(true);
+
+      // Item boxes: the selected design gets a clear, labelled outline.
+      items.forEach((item) => {
+        const transformed = itemTransformedDesign(item);
+        const itemCenterX = (transformed.bounds.minX + transformed.bounds.maxX) / 2;
+        const itemCenterY = (transformed.bounds.minY + transformed.bounds.maxY) / 2;
+        const dx = item.offsetX - itemCenterX;
+        const dy = item.offsetY - itemCenterY;
+        const x1 = toX(transformed.bounds.minX + dx);
+        const y1 = toY(transformed.bounds.minY + dy);
+        const x2 = toX(transformed.bounds.maxX + dx);
+        const y2 = toY(transformed.bounds.maxY + dy);
+        const selected = item.id === (selectedItemId ?? items[0]?.id);
+        context.strokeStyle = selected
+          ? "rgba(124, 240, 198, 0.75)"
+          : "rgba(255, 255, 255, 0.13)";
+        context.lineWidth = selected ? 1.4 : 1;
+        context.setLineDash(selected ? [6, 5] : [3, 6]);
+        context.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        if (selected) {
+          context.setLineDash([]);
+          context.fillStyle = "rgba(124, 240, 198, 0.9)";
+          context.font = "600 9px 'Segoe UI Variable Text', 'Segoe UI', sans-serif";
+          const name = item.fileName.replace(/\.[^.]+$/, "");
+          context.fillText(name, x1 + 3, Math.max(top + 11, y1 - 6));
+        }
+      });
+      context.setLineDash([]);
     }
 
     // Hoop inner edge and corner marks.
@@ -236,7 +277,7 @@ export function Preview() {
     context.textAlign = "right";
     context.fillText(mode === "sim" ? "DEMO" : "STICKBEREICH", left + size, top - 20);
     context.textAlign = "left";
-  }, [design, placement, frameSize, sewn, transform, view, mode]);
+  }, [design, placement, frameSize, sewn, transform, view, mode, items, selectedItemId]);
 
   const dot = (() => {
     if (connection !== "connected" || transform.scale <= 0) return null;
@@ -282,13 +323,51 @@ export function Preview() {
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!design || uploadState === "uploading" || event.button !== 0) return;
+    if (
+      isBusyStatus(status) ||
+      status === MachineStatus.MaskTraceLockWait ||
+      status === MachineStatus.MaskTracing ||
+      (progress.currentStitch > 0 && status !== MachineStatus.SewingComplete)
+    ) {
+      return;
+    }
     const target = event.target as HTMLElement;
     if (target.closest("button")) return;
+
+    let candidate = selectedItem;
+    if (items.length > 1 && containerRef.current && transform.scale > 0) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const worldX = (event.clientX - rect.left - transform.cx) / transform.scale;
+      const worldY = (event.clientY - rect.top - transform.cy) / transform.scale;
+      const hit = [...items].reverse().find((item) => {
+        const transformed = itemTransformedDesign(item);
+        const centerX = (transformed.bounds.minX + transformed.bounds.maxX) / 2;
+        const centerY = (transformed.bounds.minY + transformed.bounds.maxY) / 2;
+        const dx = item.offsetX - centerX;
+        const dy = item.offsetY - centerY;
+        const padding = 40;
+        return (
+          worldX >= transformed.bounds.minX + dx - padding &&
+          worldX <= transformed.bounds.maxX + dx + padding &&
+          worldY >= transformed.bounds.minY + dy - padding &&
+          worldY <= transformed.bounds.maxY + dy + padding
+        );
+      });
+      if (hit) {
+        candidate = hit;
+        selectDesignItem(hit.id);
+      } else {
+        return;
+      }
+    }
+    if (!candidate) return;
+
     dragRef.current = {
+      itemId: candidate.id,
       startX: event.clientX,
       startY: event.clientY,
-      offsetX: useAppStore.getState().offsetX,
-      offsetY: useAppStore.getState().offsetY,
+      offsetX: candidate.offsetX,
+      offsetY: candidate.offsetY,
     };
     setDragging(true);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -297,13 +376,22 @@ export function Preview() {
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || transform.scale <= 0) return;
+    const now = performance.now();
+    if (now - lastDragUpdate.current < 32) return;
+    lastDragUpdate.current = now;
     const dx = (event.clientX - drag.startX) / transform.scale;
     const dy = (event.clientY - drag.startY) / transform.scale;
-    setOffset(drag.offsetX + dx, drag.offsetY + dy);
+    setItemOffset(drag.itemId, drag.offsetX + dx, drag.offsetY + dy);
   };
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
+    const drag = dragRef.current;
+    if (!drag) return;
+    if (transform.scale > 0) {
+      const dx = (event.clientX - drag.startX) / transform.scale;
+      const dy = (event.clientY - drag.startY) / transform.scale;
+      setItemOffset(drag.itemId, drag.offsetX + dx, drag.offsetY + dy);
+    }
     dragRef.current = null;
     setDragging(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
@@ -326,9 +414,10 @@ export function Preview() {
     !designTransform.flipX &&
     !designTransform.flipY;
   const canScaleUp = (() => {
-    if (!design) return false;
-    const width = design.bounds.maxX - design.bounds.minX;
-    const height = design.bounds.maxY - design.bounds.minY;
+    if (!selectedItem) return false;
+    const bounds = itemTransformedDesign(selectedItem).bounds;
+    const width = bounds.maxX - bounds.minX;
+    const height = bounds.maxY - bounds.minY;
     const ratio = (designTransform.scale + 0.1) / designTransform.scale;
     return width * ratio <= 1000 && height * ratio <= 1000;
   })();
@@ -361,14 +450,14 @@ export function Preview() {
         </div>
         <div className="placement-note">
           <StitchIcon size={16} />
-          <span>Design im Rahmen ziehen</span>
+          <span>{items.length > 1 ? "Design wählen und im Rahmen ziehen" : "Design im Rahmen ziehen"}</span>
         </div>
         <button
           type="button"
           className="btn btn-icon btn-quiet"
           onClick={centerDesign}
           disabled={!design}
-          title="Design mittig ausrichten"
+          title={items.length > 1 ? "Alle Designs gemeinsam zentrieren" : "Design mittig ausrichten"}
         >
           <TargetIcon size={18} />
         </button>
@@ -401,19 +490,45 @@ export function Preview() {
               <span>Vertikal</span>
             </button>
             <span className="tool-divider" />
-            <button
-              type="button"
-              className="tool-chip"
-              onClick={() => rotateDesign(90)}
-              disabled={transformLocked}
-              title="Um 90° im Uhrzeigersinn drehen"
-            >
-              <RotateIcon size={16} />
-              <span>+90°</span>
-              {designTransform.rotation !== 0 ? (
-                <small>{designTransform.rotation}°</small>
-              ) : null}
-            </button>
+            <div className={`rotation-control ${transformLocked ? "disabled" : ""}`}>
+              <button
+                type="button"
+                className="tool-icon"
+                onClick={() => rotateDesign(90)}
+                disabled={transformLocked}
+                title="Um 90° im Uhrzeigersinn drehen"
+              >
+                <RotateIcon size={15} />
+              </button>
+              <input
+                type="range"
+                className="angle-slider"
+                min={0}
+                max={359}
+                step={1}
+                value={Math.round(designTransform.rotation)}
+                onChange={(event) => setRotation(Number(event.target.value))}
+                disabled={transformLocked}
+                title="Frei drehen"
+                aria-label="Drehwinkel"
+              />
+              <span className="angle-value">
+                <input
+                  type="number"
+                  min={0}
+                  max={359}
+                  step={1}
+                  value={Math.round(designTransform.rotation)}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (Number.isFinite(value)) setRotation(value);
+                  }}
+                  disabled={transformLocked}
+                  aria-label="Drehwinkel in Grad"
+                />
+                <small>°</small>
+              </span>
+            </div>
             <span className="tool-divider" />
             <div className={`scale-control ${transformLocked ? "disabled" : ""}`} title="Größe in 10-%-Schritten">
               <button
@@ -448,6 +563,54 @@ export function Preview() {
             </button>
           </div>
           <span className="transform-state">{transformLabel(designTransform)}</span>
+        </div>
+      ) : null}
+
+      {items.length > 0 ? (
+        <div className="job-strip">
+          <span className="toolbar-label">Designs</span>
+          <div className="job-chips">
+            {items.map((item, index) => {
+              const active = item.id === (selectedItemId ?? items[0]?.id);
+              return (
+                <div key={item.id} className={`job-chip ${active ? "active" : ""}`}>
+                  <button
+                    type="button"
+                    className="job-chip-main"
+                    onClick={() => selectDesignItem(item.id)}
+                    title={`${item.fileName} auswählen`}
+                  >
+                    <span className="job-chip-number">{index + 1}</span>
+                    <span className="job-chip-name">{item.fileName}</span>
+                    <small>{item.source.blocks.length} F.</small>
+                  </button>
+                  <button
+                    type="button"
+                    className="job-chip-remove"
+                    onClick={() => removeDesignItem(item.id)}
+                    disabled={transformLocked}
+                    title="Design aus dem Auftrag entfernen"
+                  >
+                    <CloseIcon size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <OpenFileButton className="tool-chip" multiple icon={false}>
+            + Design
+          </OpenFileButton>
+          <button
+            type="button"
+            className="tool-chip"
+            onClick={arrangeDesigns}
+            disabled={transformLocked || items.length < 2}
+            title="Alle Designs im Rahmen anordnen"
+          >
+            <GridIcon size={15} />
+            <span>Anordnen</span>
+          </button>
+          <span className="job-count">{items.length} {items.length === 1 ? "Design" : "Designs"}</span>
         </div>
       ) : null}
 
@@ -488,10 +651,10 @@ export function Preview() {
               <StitchIcon size={34} />
             </div>
             <h3>Dein Stickbereich ist leer</h3>
-            <p>Öffne eine Brother-Datei oder probiere die Demo-Blume direkt im Stickrahmen.</p>
+            <p>Öffne eine oder mehrere Brother-Dateien und kombiniere sie in einem Auftrag.</p>
             <div className="empty-actions">
-              <OpenFileButton className="btn btn-primary">
-                <span>Stickdatei öffnen</span>
+              <OpenFileButton className="btn btn-primary" multiple>
+                <span>Stickdateien öffnen</span>
               </OpenFileButton>
               <button type="button" className="btn btn-quiet" onClick={loadDemoDesign}>
                 <SparkleIcon size={17} />

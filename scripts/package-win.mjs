@@ -114,22 +114,42 @@ runNodeBin("electron-builder", [
 
 // Keep the unpacked app branded too, and publish the distributables in release/.
 cpSync(exe, join(unpacked, "Skitcho.exe"));
+let allCopied = true;
+const copyPublished = (source, target) => {
+  try {
+    cpSync(source, target);
+    return true;
+  } catch (error) {
+    allCopied = false;
+    console.warn(
+      `  ! ${target} ist gerade in Benutzung. Das neue Artefakt bleibt unter ${source}.`,
+    );
+    return false;
+  }
+};
 for (const name of ["latest.yml"]) {
   const from = join(finalOut, name);
-  if (existsSync(from)) cpSync(from, join(release, name));
+  if (existsSync(from)) copyPublished(from, join(release, name));
 }
 for (const entry of ["Skitcho-Setup-" + version + ".exe", "Skitcho-" + version + "-portable.exe"]) {
   const from = join(finalOut, entry);
   if (existsSync(from)) {
-    cpSync(from, join(release, entry));
-    console.log(`  • ${entry} (${(statSync(from).size / 1024 / 1024).toFixed(1)} MB)`);
+    if (copyPublished(from, join(release, entry))) {
+      console.log(`  • ${entry} (${(statSync(from).size / 1024 / 1024).toFixed(1)} MB)`);
+    }
   }
 }
 for (const file of ["Skitcho-Setup-" + version + ".exe.blockmap"]) {
   const from = join(finalOut, file);
-  if (existsSync(from)) cpSync(from, join(release, file));
+  if (existsSync(from)) copyPublished(from, join(release, file));
 }
 
-remove(staging);
-remove(finalOut);
+if (allCopied) {
+  remove(staging);
+  remove(finalOut);
+} else {
+  console.warn(
+    `\nEinige Dateien waren gesperrt. Die frischen Builds liegen in ${finalOut}; bitte die laufende Skitcho-Instanz schließen und erneut kopieren.`,
+  );
+}
 console.log(`\nFertig. Artefakte liegen in ${release}`);

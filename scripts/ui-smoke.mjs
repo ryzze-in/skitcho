@@ -32,6 +32,7 @@ await page.waitForTimeout(1500);
 
 // Exercise the transform controls and reset them before the documented run.
 await page.locator('button[title="Um 90° im Uhrzeigersinn drehen"]').click();
+await page.locator('.angle-slider').fill('30');
 await page.locator('button[title^="Vergrößern"]').click();
 await page.locator('button[title="Horizontal spiegeln (links ↔ rechts)"]').click();
 await page.waitForTimeout(250);

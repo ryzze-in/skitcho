@@ -1,44 +1,91 @@
 import type { Design } from "./formats/types";
 import {
+  createDesignItem,
+  type DesignItem,
+} from "./job";
+import {
   IDENTITY_TRANSFORM,
   normalizeTransform,
   type DesignTransform,
 } from "./transform";
 
 const JOB_KEY = "skitcho:last-job:v1";
+const ITEM_PREFIX = "job-item-";
 
 export interface StoredJob {
-  version: 2;
+  version: 3;
   uuid: string;
-  fileName: string;
-  /** Untransformed design. The effective design is derived with `transform`. */
-  design: Design;
-  transform: DesignTransform;
+  /** Untransformed sources with their individual placement. */
+  items: DesignItem[];
+  /** Colour block order, keys are `${itemId}:${blockIndex}`. */
+  blockOrder: string[];
   frame: number;
-  offsetX: number;
-  offsetY: number;
   uploadedAt: number;
+}
+
+interface LegacyStoredJob {
+  version?: number;
+  uuid: string;
+  fileName?: string;
+  design?: Design;
+  transform?: DesignTransform;
+  frame?: number;
+  offsetX?: number;
+  offsetY?: number;
+  uploadedAt?: number;
 }
 
 export function loadStoredJob(): StoredJob | null {
   try {
     const raw = localStorage.getItem(JOB_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredJob> & { version?: number };
-    if (!parsed.design || !parsed.uuid) return null;
-    return {
-      version: 2,
-      uuid: parsed.uuid,
-      fileName: parsed.fileName ?? "design.pes",
-      design: parsed.design,
-      transform: parsed.transform
-        ? normalizeTransform(parsed.transform)
-        : { ...IDENTITY_TRANSFORM },
-      frame: parsed.frame ?? 0,
-      offsetX: parsed.offsetX ?? 0,
-      offsetY: parsed.offsetY ?? 0,
-      uploadedAt: parsed.uploadedAt ?? 0,
-    };
+    const parsed = JSON.parse(raw) as Partial<StoredJob> & LegacyStoredJob;
+    if (!parsed.uuid) return null;
+
+    if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+      const items = parsed.items.map((item, index) =>
+        createDesignItem(
+          item.id || `${ITEM_PREFIX}${index}`,
+          item.fileName || `design-${index + 1}.pes`,
+          item.fileSize ?? 0,
+          item.source,
+          item.offsetX ?? 0,
+          item.offsetY ?? 0,
+          item.transform ?? { ...IDENTITY_TRANSFORM },
+        ),
+      );
+      return {
+        version: 3,
+        uuid: parsed.uuid,
+        items,
+        blockOrder: Array.isArray(parsed.blockOrder) ? parsed.blockOrder : [],
+        frame: parsed.frame ?? 0,
+        uploadedAt: parsed.uploadedAt ?? 0,
+      };
+    }
+
+    // v1/v2 stored one already-transformed design and a global offset. For a
+    // single item that offset is the item centre, so it maps directly.
+    if (parsed.design) {
+      const item = createDesignItem(
+        `${ITEM_PREFIX}0`,
+        parsed.fileName ?? "design.pes",
+        0,
+        parsed.design,
+        parsed.offsetX ?? 0,
+        parsed.offsetY ?? 0,
+        normalizeTransform(parsed.transform),
+      );
+      return {
+        version: 3,
+        uuid: parsed.uuid,
+        items: [item],
+        blockOrder: [],
+        frame: parsed.frame ?? 0,
+        uploadedAt: parsed.uploadedAt ?? 0,
+      };
+    }
+    return null;
   } catch {
     return null;
   }

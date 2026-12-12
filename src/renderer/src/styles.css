@@ -931,6 +931,177 @@ button {
   white-space: nowrap;
 }
 
+.rotation-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 3px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.rotation-control.disabled {
+  opacity: 0.34;
+}
+
+.angle-slider {
+  width: 82px;
+  height: 14px;
+  accent-color: var(--mint-strong);
+  cursor: pointer;
+}
+
+.angle-slider:disabled {
+  cursor: not-allowed;
+}
+
+.angle-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--faint);
+}
+
+.angle-value input {
+  width: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  text-align: right;
+  padding: 0;
+  outline: none;
+}
+
+.angle-value input::-webkit-inner-spin-button,
+.angle-value input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.angle-value small {
+  font-size: 8px;
+  opacity: 0.7;
+}
+
+.job-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 7px 15px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.014);
+}
+
+.job-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 120px;
+  overflow-x: auto;
+  padding-bottom: 1px;
+}
+
+.job-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025);
+  overflow: hidden;
+  transition: 0.15s ease;
+}
+
+.job-chip.active {
+  border-color: rgba(124, 240, 198, 0.22);
+  background: var(--mint-dim);
+}
+
+.job-chip-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 4px 5px;
+  cursor: pointer;
+  max-width: 190px;
+}
+
+.job-chip.active .job-chip-main {
+  color: var(--text);
+}
+
+.job-chip-number {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 7.5px;
+}
+
+.job-chip.active .job-chip-number {
+  background: var(--mint);
+  color: #06130e;
+  font-weight: 700;
+}
+
+.job-chip-name {
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job-chip-main small {
+  font-size: 7.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.job-chip-remove {
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  background: transparent;
+  color: var(--faint);
+  width: 20px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.job-chip-remove:hover {
+  color: var(--red);
+  background: rgba(255, 112, 112, 0.08);
+}
+
+.job-chip-remove:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.job-count {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
 .preview-alert {
   display: flex;
   align-items: center;
@@ -1603,6 +1774,35 @@ button {
   background: var(--mint-dim);
   border-radius: 4px;
   padding: 2px 5px;
+}
+
+.thread-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: 2px;
+}
+
+.thread-order-btn {
+  width: 20px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.thread-order-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.thread-order-btn:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
 }
 
 .thread-row > svg {

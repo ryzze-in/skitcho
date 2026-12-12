@@ -51,13 +51,18 @@ export function HelpDialog() {
           </section>
 
           <section>
-            <h3>Ausrichtung</h3>
+            <h3>Ausrichtung &amp; mehrere Designs</h3>
             <p>
-              Über die Leiste unter dem Rahmen kannst du das Design horizontal oder vertikal
-              spiegeln, in 90°-Schritten drehen und in 10-%-Schritten skalieren. Die Änderungen
-              werden vor dem Senden in die Stickdaten eingerechnet. Während die Maschine stickt,
-              sind die Werkzeuge gesperrt. Mit <strong>Zurücksetzen</strong> gelangst du wieder zum
-              Original.
+              Über die Leiste unter dem Rahmen kannst du das ausgewählte Design horizontal oder
+              vertikal spiegeln, mit dem Regler frei drehen und in 10-%-Schritten skalieren. Die
+              Änderungen werden vor dem Senden in die Stickdaten eingerechnet. Mit{" "}
+              <strong>Zurücksetzen</strong> gelangst du wieder zum Original.
+            </p>
+            <p>
+              Über <strong>Designs hinzufügen</strong> oder Drag &amp; Drop lassen sich mehrere
+              Dateien in einen Auftrag legen. Wähle ein Design im Streifen unter der Vorschau aus,
+              ziehe es im Rahmen an die richtige Stelle oder nutze <strong>Anordnen</strong>. Mit
+              den Pfeilen in der Fäden-Liste änderst du die Stickreihenfolge der Farben.
             </p>
             <p>
               PES/PEC und die PP1 verwenden +Y nach unten (wie SVG). Die Vorschau folgt dieser

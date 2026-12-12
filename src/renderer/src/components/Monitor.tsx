@@ -10,6 +10,7 @@ import {
   canAdjustStitch,
   errorHelp,
   formatErrorCode,
+  isBusyStatus,
   NO_ERROR,
   statusInfo,
 } from "../lib/machine";
@@ -17,6 +18,8 @@ import { formatClock, formatDuration, formatMm } from "../lib/storage";
 import {
   AlertIcon,
   CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   ClockIcon,
   PauseIcon,
   SpoolIcon,
@@ -53,6 +56,7 @@ export function Monitor() {
   const clearError = useAppStore((state) => state.clearError);
   const adjustStitch = useAppStore((state) => state.adjustStitch);
   const simulateError = useAppStore((state) => state.simulateError);
+  const moveColorBlock = useAppStore((state) => state.moveColorBlock);
   const info = statusInfo(status);
   const error = errorHelp(machineError);
   const connected = connection === "connected";
@@ -68,6 +72,12 @@ export function Monitor() {
       : null;
 
   const ranges = design ? blockCounts(design.blocks) : [];
+  const colorLocked =
+    uploadState === "uploading" ||
+    isBusyStatus(status) ||
+    status === MachineStatus.MaskTraceLockWait ||
+    status === MachineStatus.MaskTracing ||
+    (progress.currentStitch > 0 && status !== MachineStatus.SewingComplete);
   const activeBlock = design
     ? Math.min(currentThread, design.blocks.length - 1)
     : 0;
@@ -175,9 +185,32 @@ export function Monitor() {
                   <span className="thread-swatch large" style={{ background: block.color }} />
                   <span className="thread-copy">
                     <strong>{block.label || `Faden ${index + 1}`}</strong>
-                    <span>{range.count.toLocaleString("de-DE")} Stiche</span>
+                    <span>
+                      {block.itemName ? `${block.itemName} · ` : ""}
+                      {range.count.toLocaleString("de-DE")} Stiche
+                    </span>
                   </span>
                   {isActive ? <span className="thread-tag">AKTUELL</span> : isDone ? <CheckIcon size={15} /> : null}
+                  <span className="thread-order">
+                    <button
+                      type="button"
+                      className="thread-order-btn"
+                      title="Farbe früher sticken"
+                      onClick={() => moveColorBlock(index, -1)}
+                      disabled={colorLocked || index === 0}
+                    >
+                      <ChevronUpIcon size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="thread-order-btn"
+                      title="Farbe später sticken"
+                      onClick={() => moveColorBlock(index, 1)}
+                      disabled={colorLocked || index === design.blocks.length - 1}
+                    >
+                      <ChevronDownIcon size={13} />
+                    </button>
+                  </span>
                 </li>
               );
             })}

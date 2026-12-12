@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — 2026-12-12
+
+- Multiple designs can be combined into one job and transmitted in a single upload.
+- Design strip to select, remove, position and arrange items; drag the selected item directly in the hoop.
+- Free rotation via angle slider/number field; +90° quick button remains.
+- Reorder colour blocks with up/down arrows in the thread list; the new sequence is used for sewing and upload.
+- Per-design mirror, rotation, scale and placement, persisted with the job.
+- Combined layouts use absolute hoop coordinates, so multiple designs keep their relative positions.
+- Updated help, screenshots and tests for multi-design jobs.
+
 ## 0.1.1 — 2026-12-12
 
 - Fixed the vertically mirrored preview: PES/PEC, the PP1 and SVG use +Y down; the canvas had rendered Y upwards.

@@ -27,7 +27,10 @@ export function normalizeTransform(
     typeof transform?.scale === "number" && Number.isFinite(transform.scale)
       ? Math.max(0.1, Math.min(8, transform.scale))
       : 1;
-  const rotation = ((Math.round((transform?.rotation ?? 0) / 90) * 90) % 360 + 360) % 360;
+  const rotation =
+    typeof transform?.rotation === "number" && Number.isFinite(transform.rotation)
+      ? ((transform.rotation % 360) + 360) % 360
+      : 0;
   return {
     scale,
     rotation,
