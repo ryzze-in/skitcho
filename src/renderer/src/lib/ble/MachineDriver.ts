@@ -15,7 +15,7 @@ export interface MachineDriver {
   onCommunication(callback: (busy: boolean) => void): () => void;
   getMachineInfo(): Promise<MachineInfo>;
   getServiceCount(): Promise<{ serviceCount: number; totalCount: number }>;
-  getMachineState(): Promise<{ status: number; error: number }>;
+  getMachineState(): Promise<{ status: number; error: number; raw: Uint8Array }>;
   getPatternInfo(): Promise<PatternInfo>;
   getProgress(): Promise<SewingProgress>;
   getPatternUuid(): Promise<Uint8Array | null>;
@@ -25,6 +25,8 @@ export interface MachineDriver {
   resumeSewing(): Promise<void>;
   setStitchIndex(index: number): Promise<void>;
   clearError(): Promise<void>;
+  /** Experimental: raw reply to ERROR_LOG_REPLY (0x1301). */
+  readErrorLog(): Promise<Uint8Array>;
   upload(
     pen: PenData,
     layout: Layout,

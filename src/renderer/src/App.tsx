@@ -7,6 +7,7 @@ import { ActionBar } from "./components/ActionBar";
 import { BluetoothDialog } from "./components/BluetoothDialog";
 import { HelpDialog } from "./components/HelpDialog";
 import { PauseDialog } from "./components/PauseDialog";
+import { DiagnosticsDialog } from "./components/DiagnosticsDialog";
 import { Toast } from "./components/Toast";
 import { useAppStore } from "./store/useAppStore";
 import { UploadIcon } from "./components/Icons";
@@ -58,6 +59,7 @@ export default function App() {
       <BluetoothDialog />
       <HelpDialog />
       <PauseDialog />
+      <DiagnosticsDialog />
       <Toast />
 
       {dragOver ? (

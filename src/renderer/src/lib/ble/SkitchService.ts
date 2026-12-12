@@ -386,11 +386,12 @@ export class SkitchService implements MachineDriver {
     };
   }
 
-  async getMachineState(): Promise<{ status: number; error: number }> {
+  async getMachineState(): Promise<{ status: number; error: number; raw: Uint8Array }> {
     const response = await this.request(Commands.MACHINE_STATE);
     return {
       status: response[2]!,
       error: response[4] ?? NO_ERROR,
+      raw: response,
     };
   }
 
@@ -465,6 +466,10 @@ export class SkitchService implements MachineDriver {
 
   async clearError(): Promise<void> {
     await this.request(Commands.CLEAR_ERROR, new Uint8Array(), true);
+  }
+
+  async readErrorLog(): Promise<Uint8Array> {
+    return this.request(Commands.ERROR_LOG_REPLY, new Uint8Array(), true);
   }
 
   async upload(

@@ -83,6 +83,13 @@ await page.locator(".monitor").evaluate((element) => {
 await page.waitForTimeout(300);
 await page.screenshot({ path: join(root, "docs", "screen-error.png") });
 
+// Open the new diagnostics view with raw context and error history.
+await page.getByRole("button", { name: /Details & Diagnose/ }).click();
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(root, "docs", "screen-diagnostics.png") });
+await page.getByRole("button", { name: "Schließen", exact: true }).click();
+await page.waitForTimeout(250);
+
 console.log("errors:", errors.length ? errors.join("\n") : "none");
 if (errors.length) process.exitCode = 1;
 await app.close();

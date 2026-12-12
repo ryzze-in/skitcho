@@ -258,16 +258,174 @@ export interface ErrorHelp {
   title: string;
   description: string;
   steps: string[];
+  causes?: string[];
+  category?: string;
   informational?: boolean;
   rollback?: number;
 }
 
+export interface ErrorContext {
+  timestamp: number;
+  code: number;
+  status: number;
+  previousStatus: number;
+  stitch: number;
+  totalStitches: number;
+  positionX: number;
+  positionY: number;
+  threadLabel?: string;
+  threadColor?: string;
+  model?: string;
+  firmware?: string;
+  serial?: string;
+  rawState?: string;
+  mode?: string;
+}
+
+interface ErrorMeta {
+  causes: string[];
+  category: string;
+}
+
+const ERROR_META: Record<number, ErrorMeta> = {
+  0x00: {
+    category: "Maschine",
+    causes: [
+      "Die Nadel steht noch unten",
+      "Der vorherige Stopp wurde nicht mit gehobener Nadel beendet",
+    ],
+  },
+  0x01: {
+    category: "Sicherheit",
+    causes: [
+      "Faden hat sich um Nadel oder Spulenkorb gewickelt",
+      "Spulenkorb sitzt nicht richtig oder ist beschädigt",
+      "Nadel trifft Rahmen, Stoffkante oder Stickvlies",
+      "Stoff ist zu dick, zu hoch aufgespannt oder der Rahmen stößt an",
+      "Nadel ist verbogen oder nicht richtig eingesetzt",
+    ],
+  },
+  0x02: {
+    category: "Spulenwickler",
+    causes: [
+      "Faden hat sich im Spulenwickler verheddert",
+      "Spulenwelle blockiert",
+    ],
+  },
+  0x03: {
+    category: "Spulenwickler",
+    causes: [
+      "Spulenwelle ist nicht nach vorn geschoben",
+      "Spule sitzt nicht korrekt auf der Welle",
+    ],
+  },
+  0x20: {
+    category: "Maschine",
+    causes: [
+      "Stichplattenabdeckung ist nicht eingerastet",
+      "Spulenkorb liegt nicht richtig in der Aufnahme",
+    ],
+  },
+  0x21: {
+    category: "Maschine",
+    causes: ["Der Nadel-Einfädelhebel wurde nicht zurückgelegt"],
+  },
+  0x60: {
+    category: "Oberfaden",
+    causes: [
+      "Oberfaden ist gerissen oder aus der Nadel gesprungen",
+      "Faden ist nicht korrekt durch die Fadenführung eingefädelt",
+      "Fadenspannung ist zu hoch oder der Faden klemmt",
+      "Nadel ist verbogen, stumpf oder verstopft",
+      "Garn ist zu dick, rau oder verknotet",
+      "Stoff oder Stickvlies ist zu dick für die aktuelle Geschwindigkeit",
+    ],
+  },
+  0x61: {
+    category: "Unterfaden",
+    causes: [
+      "Spule ist leer oder fast leer",
+      "Spule ist falsch herum eingelegt",
+      "Spulenkorb ist verschmutzt oder beschädigt",
+      "Unterfaden hat sich verheddert oder klemmt",
+      "Spulenfaden wurde nicht nach oben geholt",
+    ],
+  },
+  0x62: {
+    category: "Oberfaden",
+    causes: [
+      "Der Faden liegt beim Start nicht unter dem Nähfuß",
+      "Das Fadenende ist zu kurz",
+      "Die Nadel wurde nicht vollständig eingefädelt",
+      "Der Stoff wurde beim Start zu schnell bewegt",
+    ],
+  },
+  0x63: {
+    category: "Fadenabschneider",
+    causes: [
+      "Fadenrest blockiert den Abschneider",
+      "Der Abschneider wurde nicht zurückgesetzt",
+    ],
+  },
+  0x70: {
+    category: "Rahmen",
+    causes: [
+      "Design ist für den montierten Rahmen zu groß",
+      "Falscher Rahmen ausgewählt",
+      "Rahmen liegt nicht korrekt auf",
+    ],
+  },
+  0x71: {
+    category: "Rahmen",
+    causes: ["Kein Rahmen montiert", "Rahmen wird nicht erkannt"],
+  },
+  0x72: {
+    category: "Aufstellen",
+    causes: [
+      "Die Maschine braucht ihre Ausgangsposition",
+      "Der Rahmen war beim Aufstellen noch montiert",
+    ],
+  },
+  0x80: {
+    category: "Wartung",
+    causes: [
+      "Die Maschine hat die empfohlene Stichzahl für einen Service erreicht",
+    ],
+  },
+  0x98: {
+    category: "Bedienung",
+    causes: [
+      "Die Stichposition wurde in einem Zustand geändert, in dem die Maschine das nicht erlaubt",
+    ],
+  },
+};
+
+const INTERNAL_ERROR_META: ErrorMeta = {
+  category: "Maschine",
+  causes: [
+    "Interner Fehler in der Maschinensteuerung",
+    "Mechanik oder Motor wurde blockiert",
+    "Stromversorgung war kurz unterbrochen",
+    "Firmware oder Sensor hat unerwartet reagiert",
+  ],
+};
+
+const UNKNOWN_ERROR_META: ErrorMeta = {
+  category: "Unbekannt",
+  causes: [
+    "Die Maschine überträgt zu diesem Code keine einzelne Ursache",
+    "Ursache anhand der Rohdaten und des Fehlerverlaufs eingrenzen",
+    "Wenn der Fehler bleibt: Brother-Service mit dem Diagnosebericht kontaktieren",
+  ],
+};
+
 /** Error codes from Artspira, translated and documented by the ZigZag project. */
-export function errorHelp(code: number): ErrorHelp | null {
+function errorHelpBase(code: number): ErrorHelp | null {
   if (code === NO_ERROR) return null;
   const fallback: ErrorHelp = {
     title: "Maschinenfehler",
-    description: "Die Maschine meldet ein Problem, das Skitcho noch nicht kennt.",
+    description:
+      "Die Maschine meldet einen nicht dokumentierten Fehlercode. Eine genaue Ursache wird nicht übertragen – nutze „Details & Diagnose“ für Kontext und Rohdaten.",
     steps: [
       "Prüfe die Anzeige und die Fehlernummer an der Maschine.",
       "Schalte die Maschine aus und wieder ein, wenn der Fehler bleibt.",
@@ -416,6 +574,21 @@ export function errorHelp(code: number): ErrorHelp | null {
     default:
       return fallback;
   }
+}
+
+
+/** Error codes with likely causes and a human category. */
+export function errorHelp(code: number): ErrorHelp | null {
+  const help = errorHelpBase(code);
+  if (!help) return null;
+  const meta =
+    ERROR_META[code] ??
+    (code >= 0x10 && code <= 0x1c ? INTERNAL_ERROR_META : UNKNOWN_ERROR_META);
+  return {
+    ...help,
+    causes: meta.causes,
+    category: meta.category,
+  };
 }
 
 export function formatErrorCode(code: number): string {

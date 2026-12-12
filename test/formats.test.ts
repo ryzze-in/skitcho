@@ -96,7 +96,11 @@ describe("machine helpers", () => {
   it("provides actionable error text", () => {
     expect(errorHelp(NO_ERROR)).toBeNull();
     expect(errorHelp(0x60)?.rollback).toBe(6);
+    expect(errorHelp(0x60)?.category).toBe("Oberfaden");
+    expect(errorHelp(0x60)?.causes?.length).toBeGreaterThan(2);
     expect(errorHelp(0x72)?.informational).toBe(true);
+    expect(errorHelp(0x11)?.category).toBe("Maschine");
+    expect(errorHelp(0x99)?.causes?.length).toBeGreaterThan(0);
     expect(errorHelp(0x99)?.title).toBeTruthy();
   });
 

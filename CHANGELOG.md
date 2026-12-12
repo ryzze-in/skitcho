@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-12
+
+- Meaningful error panel now shows category, likely causes and a contextual hint in addition to the remedy steps.
+- Added error diagnostics dialog with timestamp, stitch, thread colour, needle position, firmware, raw MACHINE_STATE bytes and a session error history.
+- Copyable support report for Brother service or issue reports.
+- Optional experimental query of the machine's unused 0x1301 error-log command, displayed as raw data.
+- Error context is captured automatically when the machine reports a new error code.
+
 ## 0.3.0 — 2026-12-12
 
 - New stitch-nudge controls while paused or after a problem: jump 5, 10 or 100 stitches forward or backward before continuing.

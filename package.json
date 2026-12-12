@@ -1,7 +1,7 @@
 {
   "name": "skitcho",
   "productName": "Skitcho",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Standalone Windows controller for the Brother Skitch PP1 (Bluetooth upload, live preview, progress monitoring)",
   "author": "ryzze.in",
   "license": "Apache-2.0",

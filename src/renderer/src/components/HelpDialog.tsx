@@ -90,6 +90,22 @@ export function HelpDialog() {
           </section>
 
           <section>
+            <h3>Fehlerdiagnose</h3>
+            <p>
+              Die PP1 überträgt nur einen Fehlercode, keinen Freitext und keine Sensorursache.
+              Skitcho ergänzt deshalb mögliche Ursachen, den Zeitpunkt, die Stichnummer, den
+              aktiven Faden, die Nadelposition, Firmware und die Rohbytes des Status.
+            </p>
+            <p>
+              Über <strong>Details &amp; Diagnose</strong> im Fehlerdialog siehst du den
+              Sitzungsverlauf und kannst einen Diagnosebericht in die Zwischenablage kopieren.
+              Der Button <strong>Vom Gerät lesen</strong> fragt experimentell das
+              Fehlerprotokoll-Kommando <code>0x1301</code> ab; das Antwortformat ist nicht
+              offiziell dokumentiert.
+            </p>
+          </section>
+
+          <section>
             <h3>Stichposition korrigieren</h3>
             <p>
               Wenn die Maschine pausiert oder unterbrochen ist, erscheint im Monitor die Karte

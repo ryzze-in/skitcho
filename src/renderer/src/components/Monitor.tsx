@@ -58,9 +58,30 @@ export function Monitor() {
   const simulateError = useAppStore((state) => state.simulateError);
   const moveColorBlock = useAppStore((state) => state.moveColorBlock);
   const busy = useAppStore((state) => state.busy);
+  const errorContext = useAppStore((state) => state.errorContext);
+  const setShowDiagnostics = useAppStore((state) => state.setShowDiagnostics);
   const info = statusInfo(status);
   const error = errorHelp(machineError);
   const connected = connection === "connected";
+  const contextHint = (() => {
+    if (!errorContext) return null;
+    if (errorContext.previousStatus === MachineStatus.ColorChangeWait) {
+      return "Der Fehler trat direkt beim Fadenwechsel auf. Prüfe den neu eingefädelten Faden und die Nadel.";
+    }
+    if (
+      (errorContext.code === 0x60 || errorContext.code === 0x62) &&
+      errorContext.stitch < 50
+    ) {
+      return "Der Fehler trat kurz nach dem Start auf. Häufig liegt der Faden nicht unter dem Nähfuß oder das Fadenende ist zu kurz.";
+    }
+    if (errorContext.code === 0x61 && errorContext.stitch > 500) {
+      return "Nach vielen Stichen ist bei einem Unterfadenfehler oft die Spule leer oder verheddert.";
+    }
+    if (errorContext.code === 0x01) {
+      return "Bei einem Sicherheitsfehler prüfe zuerst, ob der Rahmen anstößt oder sich Faden um die Nadel gewickelt hat.";
+    }
+    return null;
+  })();
 
   const total = patternInfo.totalStitches || design?.stitchCount || 0;
   const speed =
@@ -271,12 +292,44 @@ export function Monitor() {
             </div>
           </div>
           <p>{error.description}</p>
+          {error.causes && error.causes.length > 0 ? (
+            <div className="error-causes">
+              <span>Mögliche Ursachen</span>
+              <ul>
+                {error.causes.map((cause) => (
+                  <li key={cause}>{cause}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {errorContext ? (
+            <div className="error-context-line">
+              {error.category ? <span className="error-category">{error.category}</span> : null}
+              <span>
+                Stich {errorContext.stitch.toLocaleString("de-DE")}
+                {errorContext.threadLabel ? ` · ${errorContext.threadLabel}` : ""}
+                {" · "}
+                {new Date(errorContext.timestamp).toLocaleTimeString("de-DE", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            </div>
+          ) : null}
+          {contextHint ? <div className="error-hint">{contextHint}</div> : null}
           <ol className="error-steps">
             {error.steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
           <div className="error-actions">
+            <button
+              type="button"
+              className="btn btn-soft btn-small"
+              onClick={() => setShowDiagnostics(true)}
+            >
+              Details &amp; Diagnose
+            </button>
             {!error.informational ? (
               <button type="button" className="btn btn-soft btn-small" onClick={() => void clearError()}>
                 Fehler quittieren

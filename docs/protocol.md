@@ -106,6 +106,12 @@ Flags used by Artspira/Skitcho:
 
 Lock stitches (tie-in/tie-off) are generated around jumps, colour changes and the start/end of the design. Skitcho uses the refined parameters documented by ZigZag: 0.7 mm ties, three in/out pairs at a thread start, two before a colour change, one at a cut or the end. A jump longer than 5 mm is cut; shorter trims are carried and tied at both ends. The encoder also records, per machine stitch, which design stitch has been reached, enabling the live preview completion mapping.
 
+## Error diagnostics
+
+`MACHINE_STATE` carries only one error byte (plus status and any undocumented trailing bytes). The PP1 does not transmit a free-text cause or sensor log. Skitcho therefore stores the full raw reply, captures stitch/thread/position context when a new error appears, and builds a session history for support.
+
+The command table contains `CLEAR_ERROR` (`0x1300`) and `ERROR_LOG_REPLY` (`0x1301`). Skitcho can query `0x1301` on explicit user request from the diagnostics dialog. Its payload/response format is not publicly documented; the raw reply is shown for diagnosis and is never interpreted automatically.
+
 ## Designed safety limits
 
 The protocol contains no remote stop. Pausing is intentionally a physical action on the machine. Skitcho never attempts to stop the needle over Bluetooth; it only arms/resumes sewing, monitors, and adjusts the stitch index while the machine is paused.

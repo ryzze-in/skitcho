@@ -5,6 +5,7 @@ import {
   BluetoothUnavailableError,
   SkitchService,
   PairingError,
+  hex as bytesToHex,
   randomUuid,
   uuidFromString,
   uuidToString,
@@ -23,6 +24,7 @@ import {
   canUpload,
   errorHelp,
   isBusyStatus,
+  type ErrorContext,
   type MachineInfo,
   type PatternInfo,
   type SewingProgress,
@@ -93,6 +95,11 @@ interface AppState {
   progress: SewingProgress;
   patternUuid: string | null;
   foreignPattern: boolean;
+  machineStateRaw: string | null;
+  errorContext: ErrorContext | null;
+  errorHistory: ErrorContext[];
+  showDiagnostics: boolean;
+  deviceErrorLog: string | null;
 
   /** Combined, absolute design shown on screen and sent to the machine. */
   design: Design | null;
@@ -153,6 +160,8 @@ interface AppState {
   dismissToast: () => void;
   setShowHelp: (open: boolean) => void;
   setShowPauseHelp: (open: boolean) => void;
+  setShowDiagnostics: (open: boolean) => void;
+  readDeviceErrorLog: () => Promise<void>;
   simulateError: (code: number) => void;
 }
 
@@ -223,7 +232,8 @@ export const useAppStore = create<AppState>((set, get) => {
       }
       try {
         const state = await driver.getMachineState();
-        set({ status: state.status, machineError: state.error, connectionError: null });
+        applyMachineState(state);
+        set({ connectionError: null });
         pollFailures = 0;
 
         if (
@@ -276,6 +286,59 @@ export const useAppStore = create<AppState>((set, get) => {
     };
 
     schedulePoll(tick, 400);
+  };
+
+  const buildErrorContext = (
+    machineState: { status: number; error: number; raw: Uint8Array },
+    previousStatus: number,
+  ): ErrorContext => {
+    const state = get();
+    const record = Math.max(0, state.progress.currentStitch - 1);
+    const threadIndex = state.pen
+      ? threadBlockAt(state.pen, record, machineState.status === MachineStatus.ColorChangeWait)
+      : 0;
+    const thread = state.design?.blocks[threadIndex];
+    return {
+      timestamp: Date.now(),
+      code: machineState.error,
+      status: machineState.status,
+      previousStatus,
+      stitch: state.progress.currentStitch,
+      totalStitches: state.patternInfo.totalStitches || state.pen?.stitches || 0,
+      positionX: state.progress.positionX,
+      positionY: state.progress.positionY,
+      threadLabel: thread?.label,
+      threadColor: thread?.color,
+      model: state.machineInfo?.modelNumber,
+      firmware: state.machineInfo?.softwareVersion,
+      serial: state.machineInfo?.serialNumber,
+      rawState: bytesToHex(machineState.raw),
+      mode: state.mode ?? undefined,
+    };
+  };
+
+  const applyMachineState = (machineState: {
+    status: number;
+    error: number;
+    raw: Uint8Array;
+  }): void => {
+    const previous = get();
+    const shouldRecord =
+      machineState.error !== NO_ERROR &&
+      (previous.machineError === NO_ERROR || previous.machineError !== machineState.error);
+    let errorContext = previous.errorContext;
+    let errorHistory = previous.errorHistory;
+    if (shouldRecord) {
+      errorContext = buildErrorContext(machineState, previous.status);
+      errorHistory = [errorContext, ...previous.errorHistory].slice(0, 20);
+    }
+    set({
+      status: machineState.status,
+      machineError: machineState.error,
+      machineStateRaw: bytesToHex(machineState.raw),
+      errorContext,
+      errorHistory,
+    });
   };
 
   const recomposeJob = (
@@ -536,6 +599,7 @@ export const useAppStore = create<AppState>((set, get) => {
     }
 
     const state = await driver!.getMachineState();
+    applyMachineState(state);
     const patternInfo = await driver!.getPatternInfo();
     const progress = await driver!.getProgress();
     let uuid: Uint8Array | null = null;
@@ -621,6 +685,11 @@ export const useAppStore = create<AppState>((set, get) => {
     progress: { ...EMPTY_PROGRESS },
     patternUuid: null,
     foreignPattern: false,
+    machineStateRaw: null,
+    errorContext: null,
+    errorHistory: [],
+    showDiagnostics: false,
+    deviceErrorLog: null,
 
     design: null,
     pen: null,
@@ -1218,8 +1287,9 @@ export const useAppStore = create<AppState>((set, get) => {
       if (!driver) return;
       try {
         const state = await driver.getMachineState();
+        applyMachineState(state);
         const progress = await driver.getProgress();
-        set({ status: state.status, machineError: state.error, progress });
+        set({ progress });
       } catch (error) {
         set({ connectionError: humanizeError(error) });
       }
@@ -1227,13 +1297,47 @@ export const useAppStore = create<AppState>((set, get) => {
 
     setShowHelp: (open: boolean) => set({ showHelp: open }),
     setShowPauseHelp: (open: boolean) => set({ showPauseHelp: open }),
+    setShowDiagnostics: (open: boolean) => set({ showDiagnostics: open }),
+
+    readDeviceErrorLog: async () => {
+      if (!driver) {
+        notify("error", "Bitte zuerst mit der Skitch verbinden.");
+        return;
+      }
+      set({ busy: true });
+      try {
+        const raw = await driver.readErrorLog();
+        set({ deviceErrorLog: bytesToHex(raw), busy: false });
+        if (raw.length <= 3) {
+          notify(
+            "info",
+            "Die Maschine liefert kein zusätzliches Fehlerprotokoll. Die Rohdaten des Status werden weiterhin angezeigt.",
+          );
+        } else {
+          notify("success", "Geräteprotokoll gelesen. Die Rohdaten stehen in der Diagnose.");
+        }
+      } catch (error) {
+        set({ busy: false });
+        notify("error", humanizeError(error));
+      }
+    },
 
     simulateError: (code: number) => {
       if (get().mode !== "sim") return;
       const sim = driver;
       if (sim && "simulateError" in sim && typeof sim.simulateError === "function") {
         sim.simulateError(code);
-        set({ machineError: code, status: MachineStatus.SewingInterruption });
+        applyMachineState({
+          status: MachineStatus.SewingInterruption,
+          error: code,
+          raw: new Uint8Array([
+            0x00,
+            0x01,
+            MachineStatus.SewingInterruption,
+            0x00,
+            code,
+          ]),
+        });
         notify("error", "Testfehler ausgelöst: Oberfaden gerissen.");
       }
     },

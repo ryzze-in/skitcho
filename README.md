@@ -23,7 +23,8 @@ Bluetooth upload, live stitch preview, remaining-time estimate and clear error g
 - **Live needle position** on the preview while the machine sews.
 - **Progress, stitch count, elapsed time, speed, ETA and estimated remaining time**.
 - **Current and next thread colour**, with a colour-block list.
-- **Error codes translated into plain German**, with step-by-step remedies and optional stitch rollback after thread errors.
+- **Error codes translated into plain German**, with likely causes, step-by-step remedies, contextual diagnostics and optional stitch rollback after thread errors.
+- **Error diagnosis**: timestamp, stitch, thread, needle position, firmware, raw machine bytes, session error history and a copyable support report; optional experimental device error-log query.
 - **Reconnect support**: the last uploaded job is stored locally and restored when the machine is still on the same pattern.
 - **Demo mode**: the full workflow, including stitching and pause, can be tried without hardware.
 - **No account, no cloud, no telemetry.** Everything stays on the PC.
@@ -89,9 +90,13 @@ If a thread breaks or the pattern needs a small correction, the **Stichposition 
 
 ### Errors
 
-Errors reported by the machine are shown with their code, a description and concrete steps. Thread errors (upper thread, bobbin, start thread) additionally offer a stitch rollback so the gap can be sewn over. **Fehler quittieren** sends the machine's clear command; some errors still require the physical **Accept** button.
+Errors reported by the machine are shown with their code, a description, likely causes and concrete steps. Thread errors (upper thread, bobbin, start thread) additionally offer a stitch rollback so the gap can be sewn over. **Fehler quittieren** sends the machine's clear command; some errors still require the physical **Accept** button.
 
-![Error guidance with rollback](docs/screen-error.png)
+The PP1 only transmits a single error byte — not a free-text cause or sensor log. **Details & Diagnose** therefore adds what can be determined around the error: timestamp, stitch number, thread colour, needle position, firmware, raw `MACHINE_STATE` bytes, a session error history and a copyable support report. An experimental button queries the machine's unused `0x1301` error-log command and shows any raw reply without interpreting it.
+
+![Error guidance with causes](docs/screen-error.png)
+
+![Error diagnostics](docs/screen-diagnostics.png)
 
 ## Supported file formats
 

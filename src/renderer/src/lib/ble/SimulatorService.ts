@@ -87,8 +87,12 @@ export class SimulatorService implements MachineDriver {
     };
   }
 
-  async getMachineState(): Promise<{ status: number; error: number }> {
-    return { status: this.status, error: this.error };
+  async getMachineState(): Promise<{ status: number; error: number; raw: Uint8Array }> {
+    return {
+      status: this.status,
+      error: this.error,
+      raw: new Uint8Array([0x00, 0x01, this.status, 0x00, this.error]),
+    };
   }
 
   async getPatternInfo(): Promise<PatternInfo> {
@@ -183,6 +187,10 @@ export class SimulatorService implements MachineDriver {
 
   async clearError(): Promise<void> {
     this.error = NO_ERROR;
+  }
+
+  async readErrorLog(): Promise<Uint8Array> {
+    return new Uint8Array();
   }
 
   private startTimer(): void {
