@@ -17,6 +17,7 @@ Bluetooth upload, live stitch preview, remaining-time estimate and clear error g
 - **Placement in the hoop** by dragging the selected design, with 70 mm and 100 mm frames and an auto-arrange helper.
 - **Mirror, rotate freely and scale** the selected design directly in the preview; transformations are baked into the stitches sent to the machine.
 - **Reorder thread colours** with the arrows in the thread list to change the sewing sequence.
+- **Stitch nudge** while paused or after a thread problem: jump 5, 10 or 100 stitches forward/backward before continuing.
 - **Upload with live progress**, including the PP1's internal PEN conversion and lock stitches.
 - **Mask trace and sewing control** directly from the app.
 - **Live needle position** on the preview while the machine sews.
@@ -81,6 +82,10 @@ Add several files with **Designs hinzufügen** or drag & drop. The design strip 
 The app sends the PP1's start/resume command and then monitors the machine. The physical **Start/Pause** button on the Skitch is also the only way to pause: the reverse-engineered protocol has no remote-stop command, and stopping a needle remotely would not be safe.
 
 Clicking **Pausieren** in Skitcho therefore opens a short guide. As soon as the machine is paused, Skitcho detects it, freezes the stitch position and offers **Weitersticken**. In demo mode the pause button works directly.
+
+If a thread breaks or the pattern needs a small correction, the **Stichposition korrigieren** panel appears in the monitor. While the machine is paused or interrupted, jump **5, 10 or 100 stitches** forward or backward with one click. The new position is sent to the machine before continuing with **Weitersticken**.
+
+![Stitch position correction](docs/screen-nudge.png)
 
 ### Errors
 

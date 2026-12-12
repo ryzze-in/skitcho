@@ -1168,13 +1168,29 @@ export const useAppStore = create<AppState>((set, get) => {
     adjustStitch: async (delta: number) => {
       const state = get();
       if (!driver || !canAdjustStitch(state.status, state.progress.currentStitch)) return;
-      const target = Math.max(0, Math.min(state.patternInfo.totalStitches || state.pen?.stitches || 0, state.progress.currentStitch + delta));
+      if (state.busy) return;
+      const total = state.patternInfo.totalStitches || state.pen?.stitches || 0;
+      const target = Math.max(
+        0,
+        Math.min(total, state.progress.currentStitch + delta),
+      );
+      if (target === state.progress.currentStitch) {
+        notify(
+          "info",
+          target <= 0
+            ? "Die Nadel steht bereits am Anfang des Designs."
+            : "Die Nadel steht bereits am Ende des Designs.",
+        );
+        return;
+      }
+      set({ busy: true });
       try {
         await driver.setStitchIndex(target);
         const progress = await driver.getProgress();
-        set({ progress });
+        set({ progress, busy: false });
         notify("info", `Stichposition auf ${target.toLocaleString("de-DE")} gesetzt.`);
       } catch (error) {
+        set({ busy: false });
         notify("error", humanizeError(error));
       }
     },

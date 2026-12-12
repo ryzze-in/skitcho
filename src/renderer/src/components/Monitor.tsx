@@ -57,6 +57,7 @@ export function Monitor() {
   const adjustStitch = useAppStore((state) => state.adjustStitch);
   const simulateError = useAppStore((state) => state.simulateError);
   const moveColorBlock = useAppStore((state) => state.moveColorBlock);
+  const busy = useAppStore((state) => state.busy);
   const info = statusInfo(status);
   const error = errorHelp(machineError);
   const connected = connection === "connected";
@@ -127,6 +128,45 @@ export function Monitor() {
         ) : null}
         {connectionError ? <div className="inline-error">{connectionError}</div> : null}
       </section>
+
+      {canAdjustStitch(status, progress.currentStitch) ? (
+        <section className="monitor-card nudge-card">
+          <div className="card-head">
+            <span className="side-label">Stichposition korrigieren</span>
+            <span className="muted-small">
+              {progress.currentStitch.toLocaleString("de-DE")} / {total.toLocaleString("de-DE")}
+            </span>
+          </div>
+          <p className="nudge-copy">
+            Nach einem Fadenfehler oder einer Pause kannst du die Nadel vor oder zurück
+            setzen. Danach normal weitersticken.
+          </p>
+          <div className="nudge-grid">
+            {([-100, -10, -5, 5, 10, 100] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                className={`nudge-btn ${value < 0 ? "minus" : "plus"}`}
+                disabled={
+                  busy ||
+                  (value < 0 && progress.currentStitch <= 0) ||
+                  (value > 0 && progress.currentStitch >= total)
+                }
+                onClick={() => void adjustStitch(value)}
+                title={`${Math.abs(value)} Stiche ${value < 0 ? "zurück" : "vor"}`}
+              >
+                {value < 0 ? "−" : "+"}
+                {Math.abs(value)}
+              </button>
+            ))}
+          </div>
+          <p className="nudge-note">
+            {status === MachineStatus.Stop
+              ? "Bei einem gestoppten Auftrag zuerst den Fehler an der Maschine beheben."
+              : "Die Maschine muss pausiert bzw. unterbrochen sein. Der Sprung wird direkt an die Nadelposition übernommen."}
+          </p>
+        </section>
+      ) : null}
 
       <section className="monitor-card progress-card">
         <div className="card-head">

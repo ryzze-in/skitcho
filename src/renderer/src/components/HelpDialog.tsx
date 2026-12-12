@@ -90,6 +90,16 @@ export function HelpDialog() {
           </section>
 
           <section>
+            <h3>Stichposition korrigieren</h3>
+            <p>
+              Wenn die Maschine pausiert oder unterbrochen ist, erscheint im Monitor die Karte
+              <strong>Stichposition korrigieren</strong>. Damit kannst du 5, 10 oder 100 Stiche
+              vor- oder zurückspringen, zum Beispiel um eine Fehlstelle zu übersticken. Der neue
+              Stichindex wird vor dem Weitersticken an die Maschine gesendet.
+            </p>
+          </section>
+
+          <section>
             <h3>Wenn etwas nicht klappt</h3>
             <ul className="bullet-list">
               <li>Die Skitch spricht immer nur mit einer App: Artspira auf Handy/Tablet schließen.</li>

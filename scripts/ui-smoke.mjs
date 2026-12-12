@@ -57,6 +57,18 @@ await page.getByRole("button", { name: /Pausieren/ }).click();
 await page.locator(".toast").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
 await page.waitForTimeout(300);
 await page.screenshot({ path: join(root, "docs", "screen-paused.png") });
+
+// Nudge the paused needle forward and back before resuming.
+const stitchBefore = await page.locator(".progress-caption span").first().innerText();
+await page.locator('.nudge-btn[title="10 Stiche vor"]').click();
+await page.waitForTimeout(500);
+const stitchAfterForward = await page.locator(".progress-caption span").first().innerText();
+await page.locator('.nudge-btn[title="5 Stiche zurück"]').click();
+await page.waitForTimeout(500);
+const stitchAfterBack = await page.locator(".progress-caption span").first().innerText();
+console.log("nudge:", stitchBefore, "→", stitchAfterForward, "→", stitchAfterBack);
+await page.locator(".toast").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});
+await page.screenshot({ path: join(root, "docs", "screen-nudge.png") });
 await page.getByRole("button", { name: /Weitersticken/ }).click();
 await page.waitForTimeout(1500);
 await page.locator(".toast").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});

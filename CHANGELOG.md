@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+- New stitch-nudge controls while paused or after a problem: jump 5, 10 or 100 stitches forward or backward before continuing.
+- Nudge panel is shown above the progress card in the monitor and uses the machine's needle-index command.
+- Boundary handling: no jump before stitch 0 or beyond the pattern end; controls are disabled while a move is in flight.
+- Added UI smoke coverage for stopping and nudging.
+
 ## 0.2.0 — 2026-12-12
 
 - Multiple designs can be combined into one job and transmitted in a single upload.

@@ -1805,6 +1805,71 @@ button {
   cursor: not-allowed;
 }
 
+.nudge-card {
+  border-color: rgba(124, 240, 198, 0.14);
+  background:
+    linear-gradient(165deg, rgba(24, 46, 40, 0.4), rgba(14, 18, 25, 0.92));
+}
+
+.nudge-copy {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.nudge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.nudge-btn {
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.nudge-btn.minus {
+  color: #ffc489;
+  border-color: rgba(244, 185, 94, 0.15);
+  background: rgba(244, 185, 94, 0.06);
+}
+
+.nudge-btn.plus {
+  color: var(--mint);
+  border-color: rgba(124, 240, 198, 0.15);
+  background: rgba(124, 240, 198, 0.06);
+}
+
+.nudge-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.16);
+}
+
+.nudge-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.nudge-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.nudge-note {
+  margin: 9px 0 0;
+  color: var(--faint);
+  font-size: 8.5px;
+  line-height: 1.45;
+}
+
 .thread-row > svg {
   color: var(--mint);
   opacity: 0.7;
