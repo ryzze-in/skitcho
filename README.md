@@ -14,6 +14,7 @@ Bluetooth upload, live stitch preview, remaining-time estimate and clear error g
 - **Open the usual embroidery files**: PES, PEC, DST, EXP and JEF.
 - **Accurate preview of the stitch image**, including thread colours and jumps.
 - **Placement in the hoop** by dragging the design, with 70 mm and 100 mm frames.
+- **Mirror, rotate and scale** the design directly in the preview; transformations are baked into the stitches sent to the machine.
 - **Upload with live progress**, including the PP1's internal PEN conversion and lock stitches.
 - **Mask trace and sewing control** directly from the app.
 - **Live needle position** on the preview while the machine sews.
@@ -66,6 +67,10 @@ Skitcho walks through the same eight steps as the machine:
 6. **Rahmen prüfen** — let the machine trace the outline; press **Accept** on the device when asked.
 7. **Sticken** — start from the app, then press **Start/Pause** on the machine.
 8. **Fertig** — remove the hoop, repeat the job or load a new design.
+
+### Placement and orientation
+
+Drag the design inside the hoop, switch between the 70 mm and 100 mm frames, and use the **Ausrichtung** toolbar to mirror horizontally/vertically, rotate in 90° steps and scale in 10 % steps. The transformations are applied to the stitch coordinates before the PEN upload, so preview and machine agree. While a job is running, the tools are locked. In the file/preview coordinate system +Y points down, matching PES/PEC, SVG and the PP1.
 
 ### Start and pause
 

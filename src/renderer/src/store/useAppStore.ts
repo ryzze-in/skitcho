@@ -22,6 +22,7 @@ import {
   canStart,
   canUpload,
   errorHelp,
+  isBusyStatus,
   type MachineInfo,
   type PatternInfo,
   type SewingProgress,
@@ -42,6 +43,12 @@ import {
   frameSizeOf,
 } from "../lib/layout";
 import { createDemoDesign } from "../lib/demo";
+import {
+  IDENTITY_TRANSFORM,
+  normalizeTransform,
+  transformDesign,
+  type DesignTransform,
+} from "../lib/transform";
 import {
   clearStoredJob,
   loadStoredJob,
@@ -79,7 +86,11 @@ interface AppState {
   patternUuid: string | null;
   foreignPattern: boolean;
 
+  /** The effective (transformed) design shown on screen and sent to the machine. */
   design: Design | null;
+  /** Original file geometry before the user's transform. */
+  sourceDesign: Design | null;
+  transform: DesignTransform;
   pen: PenData | null;
   fileName: string | null;
   fileSize: number;
@@ -110,6 +121,10 @@ interface AppState {
   setFrame: (frame: number) => void;
   setOffset: (x: number, y: number) => void;
   centerDesign: () => void;
+  toggleMirror: (axis: "x" | "y") => void;
+  rotateDesign: (degrees: number) => void;
+  scaleDesign: (factor: number) => void;
+  resetDesignTransform: () => void;
 
   uploadDesign: () => Promise<void>;
   startMaskTrace: () => Promise<void>;
@@ -253,9 +268,13 @@ export const useAppStore = create<AppState>((set, get) => {
   const adoptLoadedJob = (): void => {
     if (!lastJob) return;
     try {
-      const pen = designToPen(lastJob.design).pen;
+      const transform = normalizeTransform(lastJob.transform);
+      const design = transformDesign(lastJob.design, transform);
+      const pen = designToPen(design).pen;
       set({
-        design: lastJob.design,
+        sourceDesign: lastJob.design,
+        transform,
+        design,
         pen,
         fileName: lastJob.fileName,
         fileSize: 0,
@@ -266,6 +285,54 @@ export const useAppStore = create<AppState>((set, get) => {
     } catch {
       lastJob = null;
     }
+  };
+
+  const applyDesignTransform = (nextTransform: DesignTransform): boolean => {
+    const state = get();
+    if (!state.sourceDesign) return false;
+    if (state.uploadState === "uploading") {
+      notify("error", "Bitte warte, bis die laufende Übertragung abgeschlossen ist.");
+      return false;
+    }
+    const jobInProgress =
+      state.progress.currentStitch > 0 && state.status !== MachineStatus.SewingComplete;
+    if (
+      isBusyStatus(state.status) ||
+      state.status === MachineStatus.MaskTraceLockWait ||
+      state.status === MachineStatus.MaskTracing ||
+      jobInProgress
+    ) {
+      notify(
+        "error",
+        "Die Ausrichtung kann während eines laufenden Auftrags nicht geändert werden. Übertrage das Design danach neu.",
+      );
+      return false;
+    }
+
+    const transform = normalizeTransform(nextTransform);
+    const design = transformDesign(state.sourceDesign, transform);
+    if (!designFitsFrame(design.bounds, FRAME_100)) {
+      notify("error", "Das transformierte Design passt nicht mehr in den 100-mm-Rahmen.");
+      return false;
+    }
+    const frame = designFitsFrame(design.bounds, state.frame) ? state.frame : FRAME_100;
+    const offset = clampOffset(design, state.offsetX, state.offsetY, frame);
+    const pen = designToPen(design).pen;
+    const wasUploaded = state.uploadState === "done";
+    set({
+      design,
+      transform,
+      pen,
+      frame,
+      offsetX: offset.x,
+      offsetY: offset.y,
+      uploadState: "idle",
+      uploadProgress: 0,
+    });
+    if (wasUploaded) {
+      notify("info", "Ausrichtung geändert. Bitte das Design erneut übertragen.");
+    }
+    return true;
   };
 
   const afterConnect = async (mode: Mode, info: MachineInfo): Promise<void> => {
@@ -321,9 +388,13 @@ export const useAppStore = create<AppState>((set, get) => {
     }
     if (restoreJob && (!get().design || get().fileName === restoreJob.fileName)) {
       try {
-        const pen = designToPen(restoreJob.design).pen;
+        const transform = normalizeTransform(restoreJob.transform);
+        const design = transformDesign(restoreJob.design, transform);
+        const pen = designToPen(design).pen;
         set({
-          design: restoreJob.design,
+          sourceDesign: restoreJob.design,
+          transform,
+          design,
           pen,
           fileName: restoreJob.fileName,
           frame: restoreJob.frame,
@@ -384,6 +455,8 @@ export const useAppStore = create<AppState>((set, get) => {
     foreignPattern: false,
 
     design: null,
+    sourceDesign: null,
+    transform: { ...IDENTITY_TRANSFORM },
     pen: null,
     fileName: null,
     fileSize: 0,
@@ -562,6 +635,8 @@ export const useAppStore = create<AppState>((set, get) => {
         const { pen } = designToPen(design);
         set({
           design,
+          sourceDesign: design,
+          transform: { ...IDENTITY_TRANSFORM },
           pen,
           fileName,
           fileSize: bytes.length,
@@ -592,6 +667,8 @@ export const useAppStore = create<AppState>((set, get) => {
       const { pen } = designToPen(design);
       set({
         design,
+        sourceDesign: design,
+        transform: { ...IDENTITY_TRANSFORM },
         pen,
         fileName: "demo-blume.pes",
         fileSize: 0,
@@ -622,6 +699,35 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     centerDesign: () => set({ offsetX: 0, offsetY: 0 }),
+
+    toggleMirror: (axis: "x" | "y") => {
+      const transform = get().transform;
+      if (axis === "x") {
+        applyDesignTransform({ ...transform, flipX: !transform.flipX });
+      } else {
+        applyDesignTransform({ ...transform, flipY: !transform.flipY });
+      }
+    },
+
+    rotateDesign: (degrees: number) => {
+      const transform = get().transform;
+      applyDesignTransform({
+        ...transform,
+        rotation: ((transform.rotation + degrees) % 360 + 360) % 360,
+      });
+    },
+
+    scaleDesign: (delta: number) => {
+      const transform = get().transform;
+      applyDesignTransform({
+        ...transform,
+        scale: Math.round((transform.scale + delta) * 100) / 100,
+      });
+    },
+
+    resetDesignTransform: () => {
+      applyDesignTransform({ ...IDENTITY_TRANSFORM });
+    },
 
     uploadDesign: async () => {
       const state = get();
@@ -660,10 +766,11 @@ export const useAppStore = create<AppState>((set, get) => {
         const progress = await driver.getProgress();
         const uuidString = uuidToString(uuid);
         lastJob = {
-          version: 1,
+          version: 2,
           uuid: uuidString,
           fileName: state.fileName ?? "design.pes",
-          design: state.design,
+          design: state.sourceDesign ?? state.design,
+          transform: state.transform,
           frame: state.frame,
           offsetX: state.offsetX,
           offsetY: state.offsetY,

@@ -11,12 +11,26 @@ import {
   canMaskTrace,
   canResume,
   canStart,
+  isBusyStatus,
   statusInfo,
 } from "../lib/machine";
 import { designFitsFrame, frameSizeOf, FRAME_70, FRAME_100 } from "../lib/layout";
 import { formatMm } from "../lib/storage";
-import { CheckIcon, SparkleIcon, StitchIcon, TargetIcon, UploadIcon } from "./Icons";
+import {
+  CheckIcon,
+  FlipHorizontalIcon,
+  FlipVerticalIcon,
+  MinusIcon,
+  PlusIcon,
+  ResetIcon,
+  RotateIcon,
+  SparkleIcon,
+  StitchIcon,
+  TargetIcon,
+  UploadIcon,
+} from "./Icons";
 import { OpenFileButton } from "./OpenFileButton";
+import { transformLabel } from "../lib/transform";
 
 function visibleColor(hex: string): string {
   const value = hex.replace("#", "");
@@ -50,6 +64,11 @@ export function Preview() {
   const centerDesign = useAppStore((state) => state.centerDesign);
   const setFrame = useAppStore((state) => state.setFrame);
   const loadDemoDesign = useAppStore((state) => state.loadDemoDesign);
+  const designTransform = useAppStore((state) => state.transform);
+  const toggleMirror = useAppStore((state) => state.toggleMirror);
+  const rotateDesign = useAppStore((state) => state.rotateDesign);
+  const scaleDesign = useAppStore((state) => state.scaleDesign);
+  const resetDesignTransform = useAppStore((state) => state.resetDesignTransform);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -172,7 +191,7 @@ export function Preview() {
     // Design.
     if (design) {
       const toX = (x: number) => cx + (x + (placement?.layout.moveX ?? 0)) * scale;
-      const toY = (y: number) => cy - (y + (placement?.layout.moveY ?? 0)) * scale;
+      const toY = (y: number) => cy + (y + (placement?.layout.moveY ?? 0)) * scale;
       const drawPass = (sewnPass: boolean) => {
         let pointIndex = 0;
         design.blocks.forEach((block) => {
@@ -232,7 +251,7 @@ export function Preview() {
     if (!hasPosition) return null;
     return {
       left: transform.cx + progress.positionX * transform.scale,
-      top: transform.cy - progress.positionY * transform.scale,
+      top: transform.cy + progress.positionY * transform.scale,
       stitch: progress.currentStitch,
     };
   })();
@@ -280,7 +299,7 @@ export function Preview() {
     if (!drag || transform.scale <= 0) return;
     const dx = (event.clientX - drag.startX) / transform.scale;
     const dy = (event.clientY - drag.startY) / transform.scale;
-    setOffset(drag.offsetX + dx, drag.offsetY - dy);
+    setOffset(drag.offsetX + dx, drag.offsetY + dy);
   };
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -294,6 +313,26 @@ export function Preview() {
 
   const fits70 = design ? designFitsFrame(design.bounds, FRAME_70) : true;
   const fits100 = design ? designFitsFrame(design.bounds, FRAME_100) : true;
+  const transformLocked =
+    !design ||
+    uploadState === "uploading" ||
+    isBusyStatus(status) ||
+    status === MachineStatus.MaskTraceLockWait ||
+    status === MachineStatus.MaskTracing ||
+    (progress.currentStitch > 0 && status !== MachineStatus.SewingComplete);
+  const isIdentityTransform =
+    Math.abs(designTransform.scale - 1) < 0.001 &&
+    designTransform.rotation === 0 &&
+    !designTransform.flipX &&
+    !designTransform.flipY;
+  const canScaleUp = (() => {
+    if (!design) return false;
+    const width = design.bounds.maxX - design.bounds.minX;
+    const height = design.bounds.maxY - design.bounds.minY;
+    const ratio = (designTransform.scale + 0.1) / designTransform.scale;
+    return width * ratio <= 1000 && height * ratio <= 1000;
+  })();
+  const canScaleDown = designTransform.scale > 0.101;
 
   return (
     <div className="preview-card">
@@ -334,6 +373,83 @@ export function Preview() {
           <TargetIcon size={18} />
         </button>
       </div>
+
+      {design ? (
+        <div className="transform-toolbar">
+          <span className="toolbar-label">Ausrichtung</span>
+          <div className="transform-buttons">
+            <button
+              type="button"
+              className={`tool-chip ${designTransform.flipX ? "active" : ""}`}
+              onClick={() => toggleMirror("x")}
+              disabled={transformLocked}
+              aria-pressed={designTransform.flipX}
+              title="Horizontal spiegeln (links ↔ rechts)"
+            >
+              <FlipHorizontalIcon size={16} />
+              <span>Horizontal</span>
+            </button>
+            <button
+              type="button"
+              className={`tool-chip ${designTransform.flipY ? "active" : ""}`}
+              onClick={() => toggleMirror("y")}
+              disabled={transformLocked}
+              aria-pressed={designTransform.flipY}
+              title="Vertikal spiegeln (oben ↕ unten)"
+            >
+              <FlipVerticalIcon size={16} />
+              <span>Vertikal</span>
+            </button>
+            <span className="tool-divider" />
+            <button
+              type="button"
+              className="tool-chip"
+              onClick={() => rotateDesign(90)}
+              disabled={transformLocked}
+              title="Um 90° im Uhrzeigersinn drehen"
+            >
+              <RotateIcon size={16} />
+              <span>+90°</span>
+              {designTransform.rotation !== 0 ? (
+                <small>{designTransform.rotation}°</small>
+              ) : null}
+            </button>
+            <span className="tool-divider" />
+            <div className={`scale-control ${transformLocked ? "disabled" : ""}`} title="Größe in 10-%-Schritten">
+              <button
+                type="button"
+                className="tool-icon"
+                onClick={() => scaleDesign(-0.1)}
+                disabled={transformLocked || !canScaleDown}
+                title="Verkleinern (10 %)"
+              >
+                <MinusIcon size={15} />
+              </button>
+              <span className="scale-value">{Math.round(designTransform.scale * 100)}<small>%</small></span>
+              <button
+                type="button"
+                className="tool-icon"
+                onClick={() => scaleDesign(0.1)}
+                disabled={transformLocked || !canScaleUp}
+                title={canScaleUp ? "Vergrößern (10 %)" : "Maximale Größe für den 100-mm-Rahmen erreicht"}
+              >
+                <PlusIcon size={15} />
+              </button>
+            </div>
+            <button
+              type="button"
+              className="tool-chip tool-reset"
+              onClick={resetDesignTransform}
+              disabled={transformLocked || isIdentityTransform}
+              title="Alle Spiegelungen, Drehungen und Skalierungen zurücksetzen"
+            >
+              <ResetIcon size={15} />
+              <span>Zurücksetzen</span>
+            </button>
+          </div>
+          <span className="transform-state">{transformLabel(designTransform)}</span>
+        </div>
+      ) : null}
 
       {needsHoming ? (
         <div className="preview-alert">

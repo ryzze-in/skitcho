@@ -252,3 +252,41 @@ export function PlusIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function FlipHorizontalIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3v18" strokeDasharray="2 3" />
+      <path d="M8.5 7.5 4 12l4.5 4.5V7.5z" />
+      <path d="M15.5 7.5 20 12l-4.5 4.5V7.5z" />
+    </svg>
+  );
+}
+
+export function FlipVerticalIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M3 12h18" strokeDasharray="2 3" />
+      <path d="M7.5 8.5 12 4l4.5 4.5h-9z" />
+      <path d="M7.5 15.5 12 20l4.5-4.5h-9z" />
+    </svg>
+  );
+}
+
+export function RotateIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 5v6h-6" />
+    </svg>
+  );
+}
+
+export function ResetIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M4 4v6h6" />
+      <path d="M4.6 16a8 8 0 1 0 .9-8.6L4 10" />
+    </svg>
+  );
+}

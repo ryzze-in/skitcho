@@ -29,6 +29,15 @@ await page.screenshot({ path: join(root, "docs", "screen-start.png") });
 // Start the local demo machine. It automatically loads the sample flower.
 await page.getByRole("button", { name: /Demo-Modus starten/ }).first().click();
 await page.waitForTimeout(1500);
+
+// Exercise the transform controls and reset them before the documented run.
+await page.locator('button[title="Um 90° im Uhrzeigersinn drehen"]').click();
+await page.locator('button[title^="Vergrößern"]').click();
+await page.locator('button[title="Horizontal spiegeln (links ↔ rechts)"]').click();
+await page.waitForTimeout(250);
+await page.getByRole("button", { name: /Zurücksetzen/ }).click();
+await page.waitForTimeout(250);
+
 await page.getByRole("button", { name: /Design übertragen/ }).click();
 await page.waitForSelector(".upload-overlay", { state: "detached", timeout: 15000 });
 await page.locator(".toast").waitFor({ state: "detached", timeout: 9000 }).catch(() => {});

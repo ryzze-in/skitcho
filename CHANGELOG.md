@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — 2026-12-12
+
+- Fixed the vertically mirrored preview: PES/PEC, the PP1 and SVG use +Y down; the canvas had rendered Y upwards.
+- Added horizontal/vertical mirroring, 90° rotation and 10 % scaling in the preview.
+- Transformations are baked into the stitch coordinates sent to the machine, keeping preview and needle position in sync.
+- Transform state is stored with the last job and restored after a restart.
+- Transform controls are locked while a job is running.
+
 ## 0.1.0 — 2026-12-11
 
 First public release.

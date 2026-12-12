@@ -51,6 +51,21 @@ export function HelpDialog() {
           </section>
 
           <section>
+            <h3>Ausrichtung</h3>
+            <p>
+              Über die Leiste unter dem Rahmen kannst du das Design horizontal oder vertikal
+              spiegeln, in 90°-Schritten drehen und in 10-%-Schritten skalieren. Die Änderungen
+              werden vor dem Senden in die Stickdaten eingerechnet. Während die Maschine stickt,
+              sind die Werkzeuge gesperrt. Mit <strong>Zurücksetzen</strong> gelangst du wieder zum
+              Original.
+            </p>
+            <p>
+              PES/PEC und die PP1 verwenden +Y nach unten (wie SVG). Die Vorschau folgt dieser
+              Konvention und stimmt damit mit der Sticksoftware überein.
+            </p>
+          </section>
+
+          <section>
             <h3>Unterstützte Dateien</h3>
             <p>
               PES und PEC sind die besten Formate für die Skitch. DST, EXP und JEF werden ebenfalls

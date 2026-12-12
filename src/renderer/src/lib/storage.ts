@@ -1,12 +1,19 @@
 import type { Design } from "./formats/types";
+import {
+  IDENTITY_TRANSFORM,
+  normalizeTransform,
+  type DesignTransform,
+} from "./transform";
 
 const JOB_KEY = "skitcho:last-job:v1";
 
 export interface StoredJob {
-  version: 1;
+  version: 2;
   uuid: string;
   fileName: string;
+  /** Untransformed design. The effective design is derived with `transform`. */
   design: Design;
+  transform: DesignTransform;
   frame: number;
   offsetX: number;
   offsetY: number;
@@ -17,9 +24,21 @@ export function loadStoredJob(): StoredJob | null {
   try {
     const raw = localStorage.getItem(JOB_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as StoredJob;
-    if (parsed.version !== 1 || !parsed.design || !parsed.uuid) return null;
-    return parsed;
+    const parsed = JSON.parse(raw) as Partial<StoredJob> & { version?: number };
+    if (!parsed.design || !parsed.uuid) return null;
+    return {
+      version: 2,
+      uuid: parsed.uuid,
+      fileName: parsed.fileName ?? "design.pes",
+      design: parsed.design,
+      transform: parsed.transform
+        ? normalizeTransform(parsed.transform)
+        : { ...IDENTITY_TRANSFORM },
+      frame: parsed.frame ?? 0,
+      offsetX: parsed.offsetX ?? 0,
+      offsetY: parsed.offsetY ?? 0,
+      uploadedAt: parsed.uploadedAt ?? 0,
+    };
   } catch {
     return null;
   }

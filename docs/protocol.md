@@ -65,6 +65,10 @@ The machine must be paired before it answers. An unpaired PP1 accepts the GATT c
 
 Error code `0xDD` means “no error”. Codes are documented in `src/renderer/src/lib/machine.ts`.
 
+## Coordinate system
+
+PES/PEC, SVG and the PP1 use **+Y pointing down** (screen coordinates). Skitcho's preview follows the same convention, so a design appears exactly as it does in the embroidery software. Mirroring, rotation and scaling are applied to the stitch coordinates before the PEN upload; the machine does not need to interpret separate transform fields.
+
 ## Upload sequence
 
 1. `EMB_SEWING_DATA_DELETE`
