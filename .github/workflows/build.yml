@@ -29,7 +29,7 @@ jobs:
       - name: Tests
         run: npm test
 
-      - name: Build installer and portable exe
+      - name: Build standalone exe
         run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -40,6 +40,5 @@ jobs:
           name: skitcho-windows
           path: |
             release/*.exe
-            release/*.blockmap
-            release/*.yml
+            release/SHA256SUMS-*.txt
           if-no-files-found: error
