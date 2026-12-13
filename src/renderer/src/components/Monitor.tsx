@@ -15,6 +15,7 @@ import {
   statusInfo,
 } from "../lib/machine";
 import { formatClock, formatDuration, formatMm } from "../lib/storage";
+import { useI18n } from "../i18n/useI18n";
 import {
   AlertIcon,
   CheckIcon,
@@ -60,25 +61,27 @@ export function Monitor() {
   const busy = useAppStore((state) => state.busy);
   const errorContext = useAppStore((state) => state.errorContext);
   const setShowDiagnostics = useAppStore((state) => state.setShowDiagnostics);
-  const info = statusInfo(status);
-  const error = errorHelp(machineError);
+  const { t, language, locale, localizeName } = useI18n();
+
+  const info = statusInfo(status, language);
+  const error = errorHelp(machineError, language);
   const connected = connection === "connected";
   const contextHint = (() => {
     if (!errorContext) return null;
     if (errorContext.previousStatus === MachineStatus.ColorChangeWait) {
-      return "Der Fehler trat direkt beim Fadenwechsel auf. Prüfe den neu eingefädelten Faden und die Nadel.";
+      return t("The error occurred during a thread change. Check the newly threaded colour and the needle.");
     }
     if (
       (errorContext.code === 0x60 || errorContext.code === 0x62) &&
       errorContext.stitch < 50
     ) {
-      return "Der Fehler trat kurz nach dem Start auf. Häufig liegt der Faden nicht unter dem Nähfuß oder das Fadenende ist zu kurz.";
+      return t("The error occurred shortly after the start. Often the thread is not under the presser foot or the thread tail is too short.");
     }
     if (errorContext.code === 0x61 && errorContext.stitch > 500) {
-      return "Nach vielen Stichen ist bei einem Unterfadenfehler oft die Spule leer oder verheddert.";
+      return t("After many stitches, a lower-thread error often means the bobbin is empty or tangled.");
     }
     if (errorContext.code === 0x01) {
-      return "Bei einem Sicherheitsfehler prüfe zuerst, ob der Rahmen anstößt oder sich Faden um die Nadel gewickelt hat.";
+      return t("For a safety error, first check whether the hoop is hitting something or thread has wrapped around the needle.");
     }
     return null;
   })();
@@ -87,7 +90,7 @@ export function Monitor() {
   const speed =
     progress.currentTime > 0
       ? Math.round((progress.currentStitch / progress.currentTime) * 60)
-      : patternInfo.speed || (status === MachineStatus.Sewing ? 0 : 0);
+      : patternInfo.speed || 0;
   const eta =
     remaining !== null && remaining > 0 && connected && status === MachineStatus.Sewing
       ? formatClock(new Date(Date.now() + remaining * 1000))
@@ -100,9 +103,7 @@ export function Monitor() {
     status === MachineStatus.MaskTraceLockWait ||
     status === MachineStatus.MaskTracing ||
     (progress.currentStitch > 0 && status !== MachineStatus.SewingComplete);
-  const activeBlock = design
-    ? Math.min(currentThread, design.blocks.length - 1)
-    : 0;
+  const activeBlock = design ? Math.min(currentThread, design.blocks.length - 1) : 0;
   const isThreadActive =
     connected &&
     (status === MachineStatus.Sewing ||
@@ -116,10 +117,10 @@ export function Monitor() {
     <aside className="monitor">
       <section className="monitor-card status-card">
         <div className="card-head">
-          <span className="side-label">Live-Status</span>
+          <span className="side-label">{t("Live status")}</span>
           <span className={`live-pill ${connected ? "on" : "off"}`}>
             <span className="status-dot" />
-            {mode === "sim" ? "DEMO" : connected ? "VERBUNDEN" : "OFFLINE"}
+            {mode === "sim" ? t("DEMO") : connected ? t("Connected") : t("Offline")}
           </span>
         </div>
         <div className="status-main">
@@ -135,15 +136,16 @@ export function Monitor() {
             )}
           </div>
           <div>
-            <h2>{connected ? info.label : "Nicht verbunden"}</h2>
-            <p>{connected ? info.hint : "Verbinde die Skitch, um Status, Stiche und Restzeit live zu sehen."}</p>
+            <h2>{connected ? info.label : t("Not connected")}</h2>
+            <p>{connected ? info.hint : t("Connect the Skitch to see status, stitches and remaining time live.")}</p>
           </div>
         </div>
         {connected && design && !foreignPattern ? (
           <div className="current-thread-strip">
             <span className="thread-swatch" style={{ background: design.blocks[activeBlock]?.color }} />
             <span>
-              Aktueller Faden: <strong>{design.blocks[activeBlock]?.label || `Faden ${activeBlock + 1}`}</strong>
+              {t("Current thread:")}{" "}
+              <strong>{localizeName(design.blocks[activeBlock]?.label) || t("Thread {number}", { number: activeBlock + 1 })}</strong>
             </span>
           </div>
         ) : null}
@@ -153,14 +155,13 @@ export function Monitor() {
       {canAdjustStitch(status, progress.currentStitch) ? (
         <section className="monitor-card nudge-card">
           <div className="card-head">
-            <span className="side-label">Stichposition korrigieren</span>
+            <span className="side-label">{t("Correct stitch position")}</span>
             <span className="muted-small">
-              {progress.currentStitch.toLocaleString("de-DE")} / {total.toLocaleString("de-DE")}
+              {progress.currentStitch.toLocaleString(locale)} / {total.toLocaleString(locale)}
             </span>
           </div>
           <p className="nudge-copy">
-            Nach einem Fadenfehler oder einer Pause kannst du die Nadel vor oder zurück
-            setzen. Danach normal weitersticken.
+            {t("After a thread problem or a pause you can move the needle forward or backward. Continue normally afterwards.")}
           </p>
           <div className="nudge-grid">
             {([-100, -10, -5, 5, 10, 100] as const).map((value) => (
@@ -174,7 +175,9 @@ export function Monitor() {
                   (value > 0 && progress.currentStitch >= total)
                 }
                 onClick={() => void adjustStitch(value)}
-                title={`${Math.abs(value)} Stiche ${value < 0 ? "zurück" : "vor"}`}
+                title={t(value < 0 ? "{count} stitches back" : "{count} stitches forward", {
+                  count: Math.abs(value),
+                })}
               >
                 {value < 0 ? "−" : "+"}
                 {Math.abs(value)}
@@ -183,49 +186,64 @@ export function Monitor() {
           </div>
           <p className="nudge-note">
             {status === MachineStatus.Stop
-              ? "Bei einem gestoppten Auftrag zuerst den Fehler an der Maschine beheben."
-              : "Die Maschine muss pausiert bzw. unterbrochen sein. Der Sprung wird direkt an die Nadelposition übernommen."}
+              ? t("For a stopped job, fix the error on the machine first.")
+              : t("The machine must be paused or interrupted. The jump is applied directly to the needle position.")}
           </p>
         </section>
       ) : null}
 
       <section className="monitor-card progress-card">
         <div className="card-head">
-          <span className="side-label">Fortschritt</span>
-          {eta ? <span className="eta">fertig ca. {eta}</span> : null}
+          <span className="side-label">{t("Progress")}</span>
+          {eta ? <span className="eta">{t("Done around {time}", { time: eta })}</span> : null}
         </div>
         <div className="progress-headline">
-          <strong>{Math.round(ratio * 100)}<span>%</span></strong>
+          <strong>
+            {Math.round(ratio * 100)}
+            <span>%</span>
+          </strong>
           <div className="progress-caption">
-            <span>{progress.currentStitch.toLocaleString("de-DE")} von {total.toLocaleString("de-DE")} Stichen</span>
+            <span>
+              {t("{current} of {total} stitches", {
+                current: progress.currentStitch.toLocaleString(locale),
+                total: total.toLocaleString(locale),
+              })}
+            </span>
             <span className={`upload-state ${uploadState}`}>
-              {uploadState === "done" ? "Übertragen" : uploadState === "uploading" ? "Wird gesendet …" : "Noch nicht gesendet"}
+              {uploadState === "done"
+                ? t("Transferred")
+                : uploadState === "uploading"
+                  ? t("Sending …")
+                  : t("Not sent yet")}
             </span>
           </div>
         </div>
         <div className="progress-track large">
-          <span className={status === MachineStatus.Sewing ? "is-live" : ""} style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
+          <span
+            className={status === MachineStatus.Sewing ? "is-live" : ""}
+            style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }}
+          />
         </div>
         <div className="stat-grid">
           <div className="stat">
             <span className="stat-icon"><StitchIcon size={16} /></span>
-            <span className="stat-label">Stiche</span>
-            <strong>{progress.currentStitch.toLocaleString("de-DE")}</strong>
+            <span className="stat-label">{t("Stitches")}</span>
+            <strong>{progress.currentStitch.toLocaleString(locale)}</strong>
           </div>
           <div className="stat">
             <span className="stat-icon"><ClockIcon size={16} /></span>
-            <span className="stat-label">Restzeit</span>
+            <span className="stat-label">{t("Remaining")}</span>
             <strong>{remaining !== null ? formatDuration(remaining) : "–"}</strong>
           </div>
           <div className="stat">
             <span className="stat-icon"><TargetIcon size={16} /></span>
-            <span className="stat-label">Verstrichen</span>
+            <span className="stat-label">{t("Elapsed")}</span>
             <strong>{progress.currentTime > 0 ? formatDuration(progress.currentTime) : "–"}</strong>
           </div>
           <div className="stat">
             <span className="stat-icon"><SpoolIcon size={16} /></span>
-            <span className="stat-label">Tempo</span>
-            <strong>{speed > 0 ? `${speed.toLocaleString("de-DE")}` : "–"} <small>Sti/min</small></strong>
+            <span className="stat-label">{t("Speed")}</span>
+            <strong>{speed > 0 ? speed.toLocaleString(locale) : "–"} <small>{t("spm")}</small></strong>
           </div>
         </div>
       </section>
@@ -233,8 +251,8 @@ export function Monitor() {
       {design ? (
         <section className="monitor-card threads-card">
           <div className="card-head">
-            <span className="side-label">Fäden</span>
-            <span className="muted-small">{design.blocks.length} Farben</span>
+            <span className="side-label">{t("Threads")}</span>
+            <span className="muted-small">{t(design.blocks.length === 1 ? "{count} colour" : "{count} colours", { count: design.blocks.length })}</span>
           </div>
           <ul className="thread-list">
             {design.blocks.map((block, index) => {
@@ -245,18 +263,18 @@ export function Monitor() {
                 <li key={`${block.color}-${index}`} className={`thread-row ${isActive ? "active" : ""} ${isDone ? "done" : ""}`}>
                   <span className="thread-swatch large" style={{ background: block.color }} />
                   <span className="thread-copy">
-                    <strong>{block.label || `Faden ${index + 1}`}</strong>
+                    <strong>{localizeName(block.label) || t("Thread {number}", { number: index + 1 })}</strong>
                     <span>
                       {block.itemName ? `${block.itemName} · ` : ""}
-                      {range.count.toLocaleString("de-DE")} Stiche
+                      {t("{count} stitches", { count: range.count.toLocaleString(locale) })}
                     </span>
                   </span>
-                  {isActive ? <span className="thread-tag">AKTUELL</span> : isDone ? <CheckIcon size={15} /> : null}
+                  {isActive ? <span className="thread-tag">{t("CURRENT")}</span> : isDone ? <CheckIcon size={15} /> : null}
                   <span className="thread-order">
                     <button
                       type="button"
                       className="thread-order-btn"
-                      title="Farbe früher sticken"
+                      title={t("Sew this colour earlier")}
                       onClick={() => moveColorBlock(index, -1)}
                       disabled={colorLocked || index === 0}
                     >
@@ -265,7 +283,7 @@ export function Monitor() {
                     <button
                       type="button"
                       className="thread-order-btn"
-                      title="Farbe später sticken"
+                      title={t("Sew this colour later")}
                       onClick={() => moveColorBlock(index, 1)}
                       disabled={colorLocked || index === design.blocks.length - 1}
                     >
@@ -277,7 +295,7 @@ export function Monitor() {
             })}
           </ul>
           {foreignPattern ? (
-            <p className="card-note">Die Maschine stickt momentan ein anderes Design. Fadeninformationen beziehen sich auf deine geöffnete Datei.</p>
+            <p className="card-note">{t("A different design is being embroidered right now. Thread info refers to the file you opened.")}</p>
           ) : null}
         </section>
       ) : null}
@@ -287,14 +305,14 @@ export function Monitor() {
           <div className="error-head">
             <span className="error-icon"><AlertIcon size={19} /></span>
             <div>
-              <span className="side-label">Fehlermeldung {formatErrorCode(machineError)}</span>
+              <span className="side-label">{t("Error")} {formatErrorCode(machineError)}</span>
               <h3>{error.title}</h3>
             </div>
           </div>
           <p>{error.description}</p>
           {error.causes && error.causes.length > 0 ? (
             <div className="error-causes">
-              <span>Mögliche Ursachen</span>
+              <span>{t("Possible causes")}</span>
               <ul>
                 {error.causes.map((cause) => (
                   <li key={cause}>{cause}</li>
@@ -306,10 +324,10 @@ export function Monitor() {
             <div className="error-context-line">
               {error.category ? <span className="error-category">{error.category}</span> : null}
               <span>
-                Stich {errorContext.stitch.toLocaleString("de-DE")}
+                {t("Stitch {stitch}", { stitch: errorContext.stitch.toLocaleString(locale) })}
                 {errorContext.threadLabel ? ` · ${errorContext.threadLabel}` : ""}
                 {" · "}
-                {new Date(errorContext.timestamp).toLocaleTimeString("de-DE", {
+                {new Date(errorContext.timestamp).toLocaleTimeString(locale, {
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
@@ -328,11 +346,11 @@ export function Monitor() {
               className="btn btn-soft btn-small"
               onClick={() => setShowDiagnostics(true)}
             >
-              Details &amp; Diagnose
+              {t("Details & diagnostics")}
             </button>
             {!error.informational ? (
               <button type="button" className="btn btn-soft btn-small" onClick={() => void clearError()}>
-                Fehler quittieren
+                {t("Clear error")}
               </button>
             ) : null}
             {error.rollback && canAdjustStitch(status, progress.currentStitch) ? (
@@ -341,7 +359,7 @@ export function Monitor() {
                 className="btn btn-quiet btn-small"
                 onClick={() => void adjustStitch(-error.rollback!)}
               >
-                −{error.rollback} Stiche zurücksetzen
+                {t("Reset {count} stitches", { count: error.rollback })}
               </button>
             ) : null}
           </div>
@@ -351,34 +369,34 @@ export function Monitor() {
       {connected && status === MachineStatus.ColorChangeWait ? (
         <section className="monitor-card color-card">
           <div className="card-head">
-            <span className="side-label">Fadenwechsel</span>
+            <span className="side-label">{t("Thread change")}</span>
             <span className="thread-swatch" style={{ background: design?.blocks[activeBlock]?.color }} />
           </div>
-          <h3>{design?.blocks[activeBlock]?.label || `Faden ${activeBlock + 1}`}</h3>
-          <p>Neuen Faden einfädeln und am Gerät die Accept-Taste drücken. Danach läuft es automatisch weiter.</p>
+          <h3>{localizeName(design?.blocks[activeBlock]?.label) || t("Thread {number}", { number: activeBlock + 1 })}</h3>
+          <p>{t("Thread a new colour and press Accept on the machine. It continues automatically.")}</p>
         </section>
       ) : null}
 
       {connected && machineInfo ? (
         <details className="monitor-card machine-details">
           <summary>
-            <span className="side-label">Maschinen-Info</span>
+            <span className="side-label">{t("Machine info")}</span>
             <span className="summary-model">{machineInfo.modelNumber}</span>
           </summary>
           <dl className="detail-grid">
-            <div><dt>Serie</dt><dd>{machineInfo.serialNumber || "–"}</dd></div>
-            <div><dt>Firmware</dt><dd>{machineInfo.softwareVersion}</dd></div>
-            <div><dt>Bluetooth</dt><dd>{machineInfo.bluetoothVersion}</dd></div>
+            <div><dt>{t("Serial")}</dt><dd>{machineInfo.serialNumber || "–"}</dd></div>
+            <div><dt>{t("Firmware")}</dt><dd>{machineInfo.softwareVersion}</dd></div>
+            <div><dt>{t("Bluetooth")}</dt><dd>{machineInfo.bluetoothVersion}</dd></div>
             <div><dt>MAC</dt><dd>{machineInfo.macAddress || "–"}</dd></div>
-            <div><dt>Fläche</dt><dd>{formatMm(machineInfo.maxWidth)} × {formatMm(machineInfo.maxHeight)}</dd></div>
-            <div><dt>Service</dt><dd>{machineInfo.serviceCount?.toLocaleString("de-DE") ?? "–"}</dd></div>
-            <div><dt>Stiche gesamt</dt><dd>{machineInfo.totalCount?.toLocaleString("de-DE") ?? "–"}</dd></div>
-            <div><dt>Auftrag</dt><dd>{design?.format || "–"}</dd></div>
+            <div><dt>{t("Area")}</dt><dd>{formatMm(machineInfo.maxWidth)} × {formatMm(machineInfo.maxHeight)}</dd></div>
+            <div><dt>Service</dt><dd>{machineInfo.serviceCount?.toLocaleString(locale) ?? "–"}</dd></div>
+            <div><dt>{t("Total stitches")}</dt><dd>{machineInfo.totalCount?.toLocaleString(locale) ?? "–"}</dd></div>
+            <div><dt>{t("Job")}</dt><dd>{design?.format || "–"}</dd></div>
           </dl>
           {mode === "sim" ? (
             <div className="dev-row">
               <button type="button" className="btn btn-quiet btn-small" onClick={() => simulateError(0x60)}>
-                Testfehler auslösen
+                {t("Simulate test error")}
               </button>
             </div>
           ) : null}

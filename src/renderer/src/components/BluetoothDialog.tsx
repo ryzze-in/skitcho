@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAppStore } from "../store/useAppStore";
+import { useI18n } from "../i18n/useI18n";
 import { BluetoothIcon, CloseIcon, RefreshIcon } from "./Icons";
 
 export function BluetoothDialog() {
@@ -8,6 +9,7 @@ export function BluetoothDialog() {
   const selecting = useAppStore((state) => state.pickerSelecting);
   const selectDevice = useAppStore((state) => state.selectDevice);
   const cancelPicker = useAppStore((state) => state.cancelPicker);
+  const { t } = useI18n();
 
   useEffect(() => {
     if (!open) return;
@@ -28,14 +30,14 @@ export function BluetoothDialog() {
             <BluetoothIcon size={22} />
           </div>
           <div>
-            <h2 id="bt-title">Skitch auswählen</h2>
-            <p>Bluetooth-Geräte in der Nähe</p>
+            <h2 id="bt-title">{t("Select Skitch")}</h2>
+            <p>{t("Bluetooth devices nearby")}</p>
           </div>
           <button
             type="button"
             className="icon-btn"
             onClick={cancelPicker}
-            aria-label="Suche abbrechen"
+            aria-label={t("Cancel search")}
             disabled={selecting}
           >
             <CloseIcon size={19} />
@@ -45,8 +47,8 @@ export function BluetoothDialog() {
         {selecting ? (
           <div className="picker-searching">
             <span className="spinner large" />
-            <strong>Verbindung wird aufgebaut …</strong>
-            <span>Die Skitch bestätigt die Verbindung automatisch.</span>
+            <strong>{t("Connecting …")}</strong>
+            <span>{t("The Skitch confirms the connection automatically.")}</span>
           </div>
         ) : devices.length === 0 ? (
           <div className="picker-searching">
@@ -55,10 +57,8 @@ export function BluetoothDialog() {
               <span className="scan-ring delay" />
               <BluetoothIcon size={25} />
             </span>
-            <strong>Suche läuft …</strong>
-            <span>
-              Schalte die Skitch ein und halte die Bluetooth-Taste gedrückt, bis sie piept.
-            </span>
+            <strong>{t("Searching …")}</strong>
+            <span>{t("Switch the Skitch on and hold the Bluetooth button until it beeps.")}</span>
           </div>
         ) : (
           <ul className="device-list">
@@ -72,7 +72,7 @@ export function BluetoothDialog() {
                     <strong>{device.deviceName}</strong>
                     <span>{device.deviceId.slice(-12).toUpperCase()}</span>
                   </span>
-                  <span className="device-connect">Verbinden</span>
+                  <span className="device-connect">{t("Connect")}</span>
                 </button>
               </li>
             ))}
@@ -81,10 +81,10 @@ export function BluetoothDialog() {
 
         <div className="modal-foot">
           <span className="fineprint">
-            <RefreshIcon size={14} /> Die Liste aktualisiert sich automatisch.
+            <RefreshIcon size={14} /> {t("The list updates automatically.")}
           </span>
           <button type="button" className="btn btn-quiet" onClick={cancelPicker} disabled={selecting}>
-            Abbrechen
+            {t("Cancel")}
           </button>
         </div>
       </div>

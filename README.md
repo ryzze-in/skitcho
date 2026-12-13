@@ -23,7 +23,9 @@ Bluetooth upload, live stitch preview, remaining-time estimate and clear error g
 - **Live needle position** on the preview while the machine sews.
 - **Progress, stitch count, elapsed time, speed, ETA and estimated remaining time**.
 - **Current and next thread colour**, with a colour-block list.
-- **Error codes translated into plain German**, with likely causes, step-by-step remedies, contextual diagnostics and optional stitch rollback after thread errors.
+- **English and German UI**, English by default, switchable at any time and remembered across restarts.
+- **Light and dark theme**, switchable at any time and remembered across restarts.
+- **Error codes translated into plain language**, with likely causes, step-by-step remedies, contextual diagnostics and optional stitch rollback after thread errors.
 - **Error diagnosis**: timestamp, stitch, thread, needle position, firmware, raw machine bytes, session error history and a copyable support report; optional experimental device error-log query.
 - **Reconnect support**: the last uploaded job is stored locally and restored when the machine is still on the same pattern.
 - **Demo mode**: the full workflow, including stitching and pause, can be tried without hardware.
@@ -44,16 +46,15 @@ Bluetooth upload, live stitch preview, remaining-time estimate and clear error g
 
 Download the latest release from the [releases page](https://github.com/ryzze-in/skitcho/releases):
 
-- **`Skitcho-Setup-<version>.exe`** — installer with Start-menu and desktop shortcut.
-- **`Skitcho-<version>-portable.exe`** — portable single-file build.
+- **`Skitcho-<version>.exe`** — standalone Windows executable, no installation required.
 
-The builds are not code-signed; Windows SmartScreen may ask for confirmation. The complete source is in this repository and the build workflow is public.
+The build is not code-signed; Windows SmartScreen may ask for confirmation. The complete source is in this repository and the build workflow is public.
 
 ### First connection
 
 1. Turn the Skitch on.
 2. Press and hold the Bluetooth button on the machine until it beeps.
-3. Click **Mit Skitch verbinden** in Skitcho and choose the machine from the list.
+3. Click **Connect to Skitch** (**Mit Skitch verbinden** in German) and choose the machine from the list.
 4. On the first connection Windows may ask to pair. Skitcho confirms the Just-Works pairing automatically.
 5. If the machine does not answer, pair it once in the Windows Bluetooth settings and try again.
 
@@ -124,7 +125,7 @@ npm install --legacy-peer-deps
 npm run dev          # development window with HMR
 npm test             # protocol/encoder/file-format tests
 npm run build        # typecheck + production bundle
-npm run dist         # installer + portable exe in release/
+npm run dist         # standalone exe + SHA-256 in release/
 ```
 
 The `--legacy-peer-deps` flag avoids an npm 10 peer-resolution bug; newer npm versions usually work without it.

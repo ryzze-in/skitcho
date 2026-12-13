@@ -9,6 +9,7 @@ import {
 import type { PenData } from "../formats/pen";
 import { layoutPayload, type Layout } from "../layout";
 import type { MachineDriver } from "./MachineDriver";
+import { tr } from "../../i18n/translations";
 
 export const SERVICE_UUID = "a76eb9e0-f3ac-4990-84cf-3a94d2426b2b";
 const WRITE_CHAR_UUID = "a76eb9e2-f3ac-4990-84cf-3a94d2426b2b";
@@ -52,7 +53,7 @@ export class PairingError extends Error {
 export class BluetoothUnavailableError extends Error {
   constructor() {
     super(
-      "Web Bluetooth ist nicht verfügbar. Bitte Skitcho als Desktop-App starten und Bluetooth am PC einschalten.",
+      tr("Web Bluetooth is not available. Start Skitcho as the desktop app and switch on Bluetooth."),
     );
     this.name = "BluetoothUnavailableError";
   }
@@ -177,7 +178,7 @@ export class SkitchService implements MachineDriver {
       optionalServices: [SERVICE_UUID],
     });
 
-    if (!this.device.gatt) throw new Error("Das Gerät unterstützt kein GATT.");
+    if (!this.device.gatt) throw new Error(tr("This device does not support GATT."));
 
     this.disconnecting = false;
     this.device.addEventListener("gattserverdisconnected", this.handleDisconnect);
@@ -188,7 +189,7 @@ export class SkitchService implements MachineDriver {
       const service = await withTimeout(
         this.server.getPrimaryService(SERVICE_UUID),
         12_000,
-        "Der Skitch-Dienst wurde nicht gefunden.",
+        tr("The Skitch service was not found."),
       );
       this.writeCharacteristic = await service.getCharacteristic(WRITE_CHAR_UUID);
       this.readCharacteristic = await service.getCharacteristic(READ_CHAR_UUID);
@@ -221,29 +222,31 @@ export class SkitchService implements MachineDriver {
       const message = lastError instanceof Error ? lastError.message : String(lastError);
       if (lastError instanceof PairingError || /keine gültige antwort/i.test(message)) {
         throw new PairingError(
-          "Die Skitch antwortet nicht. Kopple sie zuerst: Bluetooth-Taste am Gerät lange drücken, bis es piept, dann in den Windows-Bluetooth-Einstellungen koppeln und erneut verbinden.",
+          tr("The machine did not answer. Pair it first: hold the Bluetooth button until it beeps, pair it in Windows Bluetooth settings and reconnect."),
         );
       }
       if (/already in progress|network|gatt|disconnect/i.test(message)) {
         throw new PairingError(
-          "Die Skitch ist noch mit einem anderen Gerät verbunden oder die Windows-Kopplung ist noch nicht abgeschlossen. Schließe Artspira, warte einen Moment und versuche es erneut.",
+          tr("The Skitch is still connected to another device or Windows pairing is not complete. Close Artspira, wait a moment and try again."),
         );
       }
-      throw new Error(`Die Skitch ist verbunden, antwortet aber nicht: ${message}`);
+      throw new Error(
+        tr("The Skitch is connected but not responding: {message}", { message }),
+      );
     }
 
     return this.getMachineInfo();
   }
 
   private async connectGatt(): Promise<BluetoothRemoteGATTServer> {
-    if (!this.device?.gatt) throw new Error("Das Gerät unterstützt kein GATT.");
+    if (!this.device?.gatt) throw new Error(tr("This device does not support GATT."));
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         return await withTimeout(
           this.device.gatt.connect(),
           25_000,
-          "Die Bluetooth-Verbindung konnte nicht aufgebaut werden.",
+          tr("The Bluetooth connection could not be established."),
         );
       } catch (error) {
         lastError = error;
@@ -254,7 +257,7 @@ export class SkitchService implements MachineDriver {
     }
     throw lastError instanceof Error
       ? lastError
-      : new Error("Die Bluetooth-Verbindung konnte nicht aufgebaut werden.");
+      : new Error(tr("The Bluetooth connection could not be established."));
   }
 
   private handleDisconnect = (): void => {
@@ -284,7 +287,7 @@ export class SkitchService implements MachineDriver {
   }
 
   private async write(command: number, payload: Uint8Array): Promise<void> {
-    if (!this.writeCharacteristic) throw new Error("Nicht verbunden.");
+    if (!this.writeCharacteristic) throw new Error(tr("Not connected."));
     const frame = new Uint8Array(2 + payload.length);
     frame[0] = (command >> 8) & 0xff;
     frame[1] = command & 0xff;
@@ -293,7 +296,7 @@ export class SkitchService implements MachineDriver {
       await withTimeout(
         this.writeCharacteristic.writeValueWithResponse(frame),
         REPLY_TIMEOUT,
-        "Die Skitch hat nicht rechtzeitig geantwortet.",
+        tr("The Skitch did not answer in time."),
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -310,11 +313,11 @@ export class SkitchService implements MachineDriver {
   }
 
   private async readOnce(): Promise<Uint8Array | null> {
-    if (!this.readCharacteristic) throw new Error("Nicht verbunden.");
+    if (!this.readCharacteristic) throw new Error(tr("Not connected."));
     const value = await withTimeout(
       this.readCharacteristic.readValue(),
       REPLY_TIMEOUT,
-      "Die Skitch hat nicht rechtzeitig geantwortet.",
+      tr("The Skitch did not answer in time."),
     );
     return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
   }
@@ -336,7 +339,7 @@ export class SkitchService implements MachineDriver {
       }
       if (!allowShort && response.length < 3) {
         throw new PairingError(
-          "Die Skitch sendet keine gültige Antwort. Bitte prüfe die Kopplung in den Windows-Bluetooth-Einstellungen.",
+          tr("The Skitch sent no valid answer. Check the pairing in Windows Bluetooth settings."),
         );
       }
       return response;
@@ -494,7 +497,9 @@ export class SkitchService implements MachineDriver {
     const infoResponse = await this.request(Commands.SEND_DATA_INFO, info);
     if (infoResponse[2] !== 0x00) {
       throw new Error(
-        `Die Maschine hat die Daten abgelehnt (Status 0x${infoResponse[2]!.toString(16).padStart(2, "0")}).`,
+        tr("The machine rejected the data (status {status}).", {
+          status: `0x${infoResponse[2]!.toString(16).padStart(2, "0")}`,
+        }),
       );
     }
 
@@ -527,7 +532,9 @@ export class SkitchService implements MachineDriver {
     const uuidResponse = await this.request(Commands.EMB_UUID_SEND, uuid);
     if (uuidResponse[2] !== 0x00) {
       throw new Error(
-        `Die Maschine hat das Design abgelehnt (Status 0x${uuidResponse[2]!.toString(16).padStart(2, "0")}).`,
+        tr("The machine rejected the design (status {status}).", {
+          status: `0x${uuidResponse[2]!.toString(16).padStart(2, "0")}`,
+        }),
       );
     }
   }

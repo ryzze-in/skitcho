@@ -85,13 +85,16 @@ export function transformDesign(design: Design, transform: DesignTransform): Des
   };
 }
 
-export function transformLabel(transform: DesignTransform): string {
+export function transformLabel(
+  transform: DesignTransform,
+  t: (key: string) => string = (key) => key,
+): string {
   const parts: string[] = [];
   if (Math.abs(transform.scale - 1) > 0.001) {
     parts.push(`${Math.round(transform.scale * 100)} %`);
   }
   if (transform.rotation !== 0) parts.push(`${transform.rotation}°`);
-  if (transform.flipX) parts.push("H gespiegelt");
-  if (transform.flipY) parts.push("V gespiegelt");
-  return parts.length > 0 ? parts.join(" · ") : "Original";
+  if (transform.flipX) parts.push(t("H mirrored"));
+  if (transform.flipY) parts.push(t("V mirrored"));
+  return parts.length > 0 ? parts.join(" · ") : t("Original");
 }

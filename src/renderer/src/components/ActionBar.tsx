@@ -1,8 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  currentStep,
-  useAppStore,
-} from "../store/useAppStore";
+import { currentStep, useAppStore } from "../store/useAppStore";
 import {
   MachineStatus,
   canMaskTrace,
@@ -11,6 +8,7 @@ import {
   canUpload,
 } from "../lib/machine";
 import { WORKFLOW_STEPS } from "../lib/workflow";
+import { useI18n } from "../i18n/useI18n";
 import {
   BluetoothIcon,
   CheckIcon,
@@ -43,6 +41,8 @@ export function ActionBar() {
   const resumeSewing = useAppStore((state) => state.resumeSewing);
   const setShowHelp = useAppStore((state) => state.setShowHelp);
   const refreshMachine = useAppStore((state) => state.refreshMachine);
+  const loadDemoDesign = useAppStore((state) => state.loadDemoDesign);
+  const { t } = useI18n();
   const working = WORKFLOW_STEPS[Math.max(0, Math.min(7, step - 1))]!;
   const connected = connection === "connected";
 
@@ -68,20 +68,20 @@ export function ActionBar() {
         disabled={connection === "connecting"}
       >
         {connection === "connecting" ? <span className="spinner" /> : <BluetoothIcon size={18} />}
-        {connection === "connecting" ? "Verbinde …" : "Mit Skitch verbinden"}
+        {connection === "connecting" ? t("Connecting …") : t("Connect to Skitch")}
         {connection !== "connecting" ? <ChevronRightIcon size={16} /> : null}
       </button>
     );
     secondary = (
       <button type="button" className="btn btn-quiet" onClick={() => void startSimulator()}>
         <SparkleIcon size={17} />
-        Demo-Modus
+        {t("Demo mode")}
       </button>
     );
   } else if (homing) {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => setShowHelp(true)}>
-        Aufstellen anleiten
+        {t("Set-up guidance")}
         <ChevronRightIcon size={16} />
       </button>
     );
@@ -89,14 +89,14 @@ export function ActionBar() {
     primary = (
       <OpenFileButton className="btn btn-primary btn-action">
         <FileIcon size={18} />
-        Stickdatei öffnen
+        {t("Open stitch file")}
         <ChevronRightIcon size={16} />
       </OpenFileButton>
     );
     secondary = (
-      <button type="button" className="btn btn-quiet" onClick={() => useAppStore.getState().loadDemoDesign()}>
+      <button type="button" className="btn btn-quiet" onClick={loadDemoDesign}>
         <SparkleIcon size={17} />
-        Beispiel laden
+        {t("Load example")}
       </button>
     );
   } else if (!uploaded) {
@@ -108,7 +108,7 @@ export function ActionBar() {
         disabled={!canUploadNow}
       >
         {busy || uploadState === "uploading" ? <span className="spinner" /> : <UploadIcon size={18} />}
-        Design übertragen
+        {t("Transfer design")}
         <ChevronRightIcon size={16} />
       </button>
     );
@@ -116,15 +116,15 @@ export function ActionBar() {
       secondary = (
         <button type="button" className="btn btn-quiet" onClick={() => void startMaskTrace()} disabled={!canTraceNow}>
           <ScanIcon size={17} />
-          Rahmen prüfen
+          {t("Check hoop")}
         </button>
       );
     }
   } else if (canResumeNow) {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => void resumeSewing()}>
-        {mode === "sim" ? <PlayIcon size={17} /> : <PlayIcon size={17} />}
-        Weitersticken
+        <PlayIcon size={17} />
+        {t("Resume sewing")}
         <ChevronRightIcon size={16} />
       </button>
     );
@@ -132,59 +132,57 @@ export function ActionBar() {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => void pause()}>
         <PauseIcon size={17} />
-        Pausieren
+        {t("Pause")}
       </button>
     );
   } else if (status === MachineStatus.ColorChangeWait) {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => setShowHelp(true)}>
-        <SpoolIconFallback />
-        Fadenwechsel am Gerät
+        <PlayIcon size={17} />
+        {t("Thread change on machine")}
       </button>
     );
   } else if (status === MachineStatus.SewingComplete) {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => void startSewing()}>
         <PlayIcon size={17} />
-        Erneut sticken
+        {t("Sew again")}
         <ChevronRightIcon size={16} />
       </button>
     );
     secondary = (
       <OpenFileButton className="btn btn-quiet">
         <FileIcon size={17} />
-        Neues Design
+        {t("New design")}
       </OpenFileButton>
     );
-  } else if (canStartNow && status === MachineStatus.MaskTraceComplete) {
-    primary = (
-      <button type="button" className="btn btn-primary btn-action" onClick={() => void startSewing()}>
-        <PlayIcon size={17} />
-        Sticken starten
-        <ChevronRightIcon size={16} />
-      </button>
-    );
-    if (canTraceNow) {
-      secondary = (
-        <button type="button" className="btn btn-quiet" onClick={() => void startMaskTrace()}>
-          <ScanIcon size={17} />
-          Rahmen erneut prüfen
-        </button>
-      );
-    }
-  } else if (canTraceNow) {
+  } else if (canTraceNow && status !== MachineStatus.MaskTraceComplete) {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => void startMaskTrace()}>
         <ScanIcon size={18} />
-        Rahmen prüfen
+        {t("Check hoop")}
         <ChevronRightIcon size={16} />
       </button>
     );
     secondary = (
       <button type="button" className="btn btn-quiet" onClick={() => void uploadDesign()} disabled={!canUploadNow}>
         <UploadIcon size={17} />
-        Design neu senden
+        {t("Send design again")}
       </button>
+    );
+  } else if (canStartNow && status === MachineStatus.MaskTraceComplete) {
+    primary = (
+      <button type="button" className="btn btn-primary btn-action" onClick={() => void startSewing()}>
+        <PlayIcon size={17} />
+        {t("Start sewing")}
+        <ChevronRightIcon size={16} />
+      </button>
+    );
+    secondary = (
+      <OpenFileButton className="btn btn-quiet">
+        <FileIcon size={17} />
+        {t("Another file")}
+      </OpenFileButton>
     );
   } else if (
     status === MachineStatus.MaskTraceLockWait ||
@@ -195,16 +193,16 @@ export function ActionBar() {
       <button type="button" className="btn btn-primary btn-action" onClick={() => setShowHelp(true)}>
         {status === MachineStatus.SewingWait ? <PlayIcon size={17} /> : <ScanIcon size={18} />}
         {status === MachineStatus.MaskTraceLockWait
-          ? "Am Gerät bestätigen"
+          ? t("Confirm on machine")
           : status === MachineStatus.MaskTracing
-            ? "Rahmenprüfung läuft"
-            : "Am Gerät Start/Pause drücken"}
+            ? t("Hoop check running")
+            : t("Press Start/Pause on the machine")}
       </button>
     );
   } else {
     primary = (
       <button type="button" className="btn btn-primary btn-action" onClick={() => void refreshMachine()}>
-        Status aktualisieren
+        {t("Refresh status")}
       </button>
     );
   }
@@ -213,7 +211,7 @@ export function ActionBar() {
     secondary = (
       <OpenFileButton className="btn btn-quiet">
         <FileIcon size={17} />
-        Andere Datei
+        {t("Another file")}
       </OpenFileButton>
     );
   }
@@ -226,8 +224,8 @@ export function ActionBar() {
           <span>/ 8</span>
         </span>
         <div>
-          <strong>{working.label}</strong>
-          <span>{working.hint}</span>
+          <strong>{t(working.label)}</strong>
+          <span>{t(working.hint)}</span>
         </div>
       </div>
       <div className="action-buttons">
@@ -235,14 +233,5 @@ export function ActionBar() {
         {primary}
       </div>
     </footer>
-  );
-}
-
-function SpoolIconFallback() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-      <path d="M7 4h10M7 20h10M8 4v16M16 4v16" />
-      <path d="M8 8h8M8 12h8M8 16h8" opacity=".6" />
-    </svg>
   );
 }

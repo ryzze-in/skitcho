@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { useAppStore } from "../store/useAppStore";
 import { FolderOpenIcon } from "./Icons";
+import { useI18n } from "../i18n/useI18n";
 
 interface Props {
   className?: string;
@@ -17,6 +18,7 @@ export function OpenFileButton({
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const addDesignFiles = useAppStore((state) => state.addDesignFiles);
+  const { t } = useI18n();
 
   return (
     <>
@@ -41,7 +43,7 @@ export function OpenFileButton({
       />
       <button type="button" className={className} onClick={() => inputRef.current?.click()}>
         {icon ? <FolderOpenIcon size={18} /> : null}
-        {children ?? (multiple ? "Designs hinzufügen" : "Datei öffnen")}
+        {children ?? t(multiple ? "Add designs" : "Open stitch file")}
       </button>
     </>
   );

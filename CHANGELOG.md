@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 — 2026-12-13
+
+- Light/dark theme toggle, persisted across restarts.
+- Full i18n with English as default and a German language switch; all UI, status, error, help and diagnostics texts are localised.
+- Version number is always shown in the bottom-left sidebar footer and is no longer replaced by the simulation badge.
+- Build and release only one standalone Windows executable; no installer/portable distinction.
+- Release titles now use only the version (e.g. “Skitcho 0.5.0”).
+- Standalone exe is named `Skitcho-<version>.exe` with a matching SHA-256 file.
+
 ## 0.4.0 — 2026-12-12
 
 - Meaningful error panel now shows category, likely causes and a contextual hint in addition to the remedy steps.

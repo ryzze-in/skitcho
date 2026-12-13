@@ -1,12 +1,15 @@
 import { useAppStore, usePlacement } from "../store/useAppStore";
 import { statusInfo } from "../lib/machine";
+import { useI18n } from "../i18n/useI18n";
 import { WorkflowSteps } from "./WorkflowSteps";
 import {
   BluetoothIcon,
   HelpIcon,
   LogoMark,
+  MoonIcon,
   PowerIcon,
   SparkleIcon,
+  SunIcon,
 } from "./Icons";
 
 export function Sidebar() {
@@ -15,15 +18,20 @@ export function Sidebar() {
   const machineInfo = useAppStore((state) => state.machineInfo);
   const deviceLabel = useAppStore((state) => state.deviceLabel);
   const status = useAppStore((state) => state.status);
+  const language = useAppStore((state) => state.language);
   const connectionError = useAppStore((state) => state.connectionError);
   const appVersion = useAppStore((state) => state.appVersion);
+  const theme = useAppStore((state) => state.theme);
+  const toggleTheme = useAppStore((state) => state.toggleTheme);
+  const setLanguage = useAppStore((state) => state.setLanguage);
   const connectBle = useAppStore((state) => state.connectBle);
   const startSimulator = useAppStore((state) => state.startSimulator);
   const disconnect = useAppStore((state) => state.disconnect);
   const setShowHelp = useAppStore((state) => state.setShowHelp);
   const placement = usePlacement();
   const design = useAppStore((state) => state.design);
-  const info = statusInfo(status);
+  const { t } = useI18n();
+  const info = statusInfo(status, language);
   const connected = connection === "connected";
 
   return (
@@ -32,13 +40,13 @@ export function Sidebar() {
         <LogoMark size={40} />
         <div className="brand-copy">
           <span className="brand-name">skitcho</span>
-          <span className="brand-sub">Brother PP1 Steuerung</span>
+          <span className="brand-sub">{t("Brother PP1 controller")}</span>
         </div>
       </div>
 
       <section className={`side-card connection-card ${connected ? "is-online" : ""}`}>
         <div className="side-card-head">
-          <span className="side-label">Maschine</span>
+          <span className="side-label">{t("Machine")}</span>
           <span className={`connection-dot ${connection}`} />
         </div>
 
@@ -51,25 +59,25 @@ export function Sidebar() {
               <div>
                 <strong>{machineInfo?.modelNumber || "Brother Skitch"} </strong>
                 <span className="machine-device-label">
-                  {mode === "sim" ? "Demo-Modus" : deviceLabel}
+                  {mode === "sim" ? t("Demo mode") : deviceLabel}
                 </span>
               </div>
             </div>
             <div className={`side-status tone-${info.tone}`}>
               <span className="status-dot" />
-              {info.label}
+              {t(info.label)}
             </div>
             <dl className="mini-facts">
               <div>
-                <dt>Firmware</dt>
+                <dt>{t("Firmware")}</dt>
                 <dd>{machineInfo?.softwareVersion ?? "–"}</dd>
               </div>
               <div>
-                <dt>Serie</dt>
+                <dt>{t("Serial")}</dt>
                 <dd>{machineInfo?.serialNumber || "–"}</dd>
               </div>
               <div>
-                <dt>Fläche</dt>
+                <dt>{t("Area")}</dt>
                 <dd>
                   {machineInfo ? `${machineInfo.maxWidth / 10} × ${machineInfo.maxHeight / 10} mm` : "–"}
                 </dd>
@@ -87,7 +95,7 @@ export function Sidebar() {
             ) : null}
             <button type="button" className="btn btn-quiet btn-block" onClick={() => void disconnect()}>
               <PowerIcon size={16} />
-              Verbindung trennen
+              {t("Disconnect")}
             </button>
           </>
         ) : (
@@ -101,8 +109,8 @@ export function Sidebar() {
             </div>
             <p className="side-copy">
               {connection === "connecting"
-                ? "Bluetooth-Gerät wird gesucht …"
-                : "Skitch einschalten, Bluetooth-Taste lange drücken und verbinden."}
+                ? t("Searching for a Bluetooth device …")
+                : t("Switch on the Skitch, hold its Bluetooth button and connect.")}
             </p>
             <button
               type="button"
@@ -111,7 +119,7 @@ export function Sidebar() {
               disabled={connection === "connecting"}
             >
               <BluetoothIcon size={17} />
-              {connection === "connecting" ? "Suche läuft …" : "Mit Skitch verbinden"}
+              {connection === "connecting" ? t("Searching …") : t("Connect to Skitch")}
             </button>
             <button
               type="button"
@@ -120,9 +128,9 @@ export function Sidebar() {
               disabled={connection === "connecting"}
             >
               <SparkleIcon size={16} />
-              Demo-Modus starten
+              {t("Start demo mode")}
             </button>
-            <p className="fineprint">Artspira muss geschlossen sein – die Skitch spricht immer nur mit einer App.</p>
+            <p className="fineprint">{t("Artspira must be closed – the Skitch only talks to one app at a time.")}</p>
           </>
         )}
 
@@ -132,10 +140,33 @@ export function Sidebar() {
       <WorkflowSteps />
 
       <div className="sidebar-footer">
-        {mode === "sim" ? <span className="sim-badge">SIMULATION</span> : <span className="fineprint">v{appVersion}</span>}
-        <button type="button" className="icon-btn" onClick={() => setShowHelp(true)} title="Hilfe & Info">
-          <HelpIcon size={18} />
-        </button>
+        <div className="footer-meta">
+          <span className="version-label">v{appVersion}</span>
+          {mode === "sim" ? <span className="sim-badge">SIM</span> : null}
+        </div>
+        <div className="footer-tools">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={toggleTheme}
+            title={theme === "dark" ? t("Light mode") : t("Dark mode")}
+            aria-label={theme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")}
+          >
+            {theme === "dark" ? <SunIcon size={17} /> : <MoonIcon size={17} />}
+          </button>
+          <button
+            type="button"
+            className="lang-btn"
+            onClick={() => setLanguage(language === "en" ? "de" : "en")}
+            title={language === "en" ? "Deutsch" : "English"}
+            aria-label={language === "en" ? t("Switch to German") : t("Switch to English")}
+          >
+            {language === "en" ? "EN" : "DE"}
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setShowHelp(true)} title={t("Help & info")}>
+            <HelpIcon size={18} />
+          </button>
+        </div>
       </div>
     </aside>
   );

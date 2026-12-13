@@ -4,12 +4,12 @@ export interface WorkflowStep {
 }
 
 export const WORKFLOW_STEPS: WorkflowStep[] = [
-  { label: "Verbinden", hint: "Bluetooth-Verbindung zur Skitch herstellen." },
-  { label: "Aufstellen", hint: "Rahmen abnehmen und die Maschine aufstellen lassen." },
-  { label: "Design wählen", hint: "PES, PEC, DST, EXP oder JEF öffnen." },
-  { label: "Platzieren", hint: "Das Design im Rahmen an die richtige Stelle ziehen." },
-  { label: "Übertragen", hint: "Design per Bluetooth auf die Maschine senden." },
-  { label: "Rahmen prüfen", hint: "Die Maschine fährt den Stickbereich zur Kontrolle ab." },
-  { label: "Sticken", hint: "Start am Gerät drücken und den Fortschritt verfolgen." },
-  { label: "Fertig", hint: "Design ist gestickt. Rahmen abnehmen oder wiederholen." },
+  { label: "Connect", hint: "Connect the Skitch over Bluetooth." },
+  { label: "Set up", hint: "Remove the hoop and let the machine home." },
+  { label: "Choose design", hint: "Choose a PES, PEC, DST, EXP or JEF file." },
+  { label: "Place", hint: "Drag the design into place inside the hoop." },
+  { label: "Transfer", hint: "Send the design to the machine over Bluetooth." },
+  { label: "Check hoop", hint: "Let the machine trace the embroidery area." },
+  { label: "Sew", hint: "Press Start on the machine and monitor progress." },
+  { label: "Finished", hint: "Design finished. Remove the hoop or repeat it." },
 ];

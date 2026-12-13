@@ -6,29 +6,17 @@ import {
   statusInfo,
   type ErrorContext,
 } from "../lib/machine";
+import { useI18n } from "../i18n/useI18n";
 import { AlertIcon, CloseIcon, RefreshIcon } from "./Icons";
 
-function formatTime(timestamp: number): string {
-  return new Date(timestamp).toLocaleString("de-DE", {
+function formatTime(timestamp: number, locale: string): string {
+  return new Date(timestamp).toLocaleString(locale, {
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
   });
-}
-
-function contextLines(context: ErrorContext): string[] {
-  return [
-    `Zeit: ${formatTime(context.timestamp)}`,
-    `Fehlercode: ${formatErrorCode(context.code)}`,
-    `Status: ${statusInfo(context.status).label} (vorher: ${statusInfo(context.previousStatus).label})`,
-    `Stich: ${context.stitch} / ${context.totalStitches}`,
-    `Position: X ${context.positionX} · Y ${context.positionY}`,
-    `Faden: ${context.threadLabel ?? "–"}${context.threadColor ? ` (${context.threadColor})` : ""}`,
-    `Modell: ${context.model ?? "–"} · Firmware ${context.firmware ?? "–"} · Serie ${context.serial ?? "–"}`,
-    `Rohdaten MACHINE_STATE: ${context.rawState ?? "–"}`,
-  ];
 }
 
 function fallbackCopy(text: string): boolean {
@@ -60,6 +48,7 @@ export function DiagnosticsDialog() {
   const readDeviceErrorLog = useAppStore((state) => state.readDeviceErrorLog);
   const busy = useAppStore((state) => state.busy);
   const notify = useAppStore((state) => state.notify);
+  const { t, language, locale } = useI18n();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -75,45 +64,56 @@ export function DiagnosticsDialog() {
   if (!open) return null;
 
   const latest = errorContext ?? errorHistory[0] ?? null;
-  const help = latest ? errorHelp(latest.code) : null;
+  const help = latest ? errorHelp(latest.code, language) : null;
+
+  const contextLines = (context: ErrorContext): string[] => [
+    `${t("Timestamp")}: ${formatTime(context.timestamp, locale)}`,
+    `${t("Error code")}: ${formatErrorCode(context.code)}`,
+    `${t("Status")}: ${statusInfo(context.status, language).label} (${t("Before")}: ${statusInfo(context.previousStatus, language).label})`,
+    `${t("Stitch")}: ${context.stitch} / ${context.totalStitches}`,
+    `${t("Position")}: X ${context.positionX} · Y ${context.positionY}`,
+    `${t("Thread")}: ${context.threadLabel ?? "–"}${context.threadColor ? ` (${context.threadColor})` : ""}`,
+    `${t("Firmware")}: ${context.firmware ?? "–"} · ${t("Serial")}: ${context.serial ?? "–"}`,
+    `${t("MACHINE_STATE raw data")}: ${context.rawState ?? "–"}`,
+  ];
 
   const buildReport = (): string => {
     const lines = [
-      "Skitcho Fehlerdiagnose",
+      "Skitcho",
+      t("Error diagnostics"),
       "=====================",
-      `Modus: ${mode === "sim" ? "Simulation" : "Bluetooth"}`,
-      `Maschine: ${machineInfo?.modelNumber ?? "–"} · Firmware ${machineInfo?.softwareVersion ?? "–"} · Serie ${machineInfo?.serialNumber ?? "–"}`,
-      `Letzter MACHINE_STATE: ${machineStateRaw ?? "–"}`,
+      `${t("Firmware")}: ${machineInfo?.softwareVersion ?? "–"} · ${t("Serial")}: ${machineInfo?.serialNumber ?? "–"}`,
+      `${t("Last MACHINE_STATE")}: ${machineStateRaw ?? "–"}`,
       "",
-      "Hinweis: Die PP1 überträgt im Statusprotokoll nur einen Fehlercode, keinen Freitext und keine Sensorursache.",
+      t("The PP1 only transmits one error code. Skitcho adds machine-near context (time, stitch, thread, position, raw bytes), but cannot invent a sensor cause."),
       "",
     ];
     if (latest) {
-      const currentHelp = errorHelp(latest.code);
+      const currentHelp = errorHelp(latest.code, language);
       lines.push(
-        "Aktueller Fehler",
+        t("Error"),
         "----------------",
-        `${formatErrorCode(latest.code)} · ${currentHelp?.category ?? "Unbekannt"} · ${currentHelp?.title ?? "Maschinenfehler"}`,
+        `${formatErrorCode(latest.code)} · ${currentHelp?.category ?? t("Unknown")} · ${currentHelp?.title ?? t("Machine error")}`,
         ...contextLines(latest),
         ...(currentHelp?.causes?.length
-          ? ["", "Mögliche Ursachen:", ...currentHelp.causes.map((cause) => `- ${cause}`)]
+          ? ["", `${t("Possible causes")}:`, ...currentHelp.causes.map((cause) => `- ${cause}`)]
           : []),
         "",
       );
     } else {
-      lines.push("Kein Fehler im aktuellen Sitzungsverlauf.", "");
+      lines.push(t("No error in this session."), "");
     }
     if (errorHistory.length > 1) {
-      lines.push("Fehlerverlauf", "-------------");
+      lines.push(t("Error history this session"), "-------------");
       for (const entry of errorHistory) {
         lines.push(
-          `${formatTime(entry.timestamp)} · ${formatErrorCode(entry.code)} · ${statusInfo(entry.status).label} · Stich ${entry.stitch} · ${entry.threadLabel ?? "–"} · Roh ${entry.rawState ?? "–"}`,
+          `${formatTime(entry.timestamp, locale)} · ${formatErrorCode(entry.code)} · ${statusInfo(entry.status, language).label} · ${t("Stitch")} ${entry.stitch} · ${entry.threadLabel ?? "–"} · ${t("MACHINE_STATE raw data")} ${entry.rawState ?? "–"}`,
         );
       }
       lines.push("");
     }
     if (deviceErrorLog) {
-      lines.push("Antwort auf 0x1301 (experimentell)", "-----------------------------------", deviceErrorLog, "");
+      lines.push(t("Device log (0x1301)"), "-----------------------------------", deviceErrorLog, "");
     }
     return lines.join("\n");
   };
@@ -123,13 +123,13 @@ export function DiagnosticsDialog() {
     try {
       await navigator.clipboard.writeText(report);
       setCopied(true);
-      notify("success", "Diagnosebericht in die Zwischenablage kopiert.");
+      notify("success", t("Diagnostics report copied to the clipboard."));
     } catch {
       if (fallbackCopy(report)) {
         setCopied(true);
-        notify("success", "Diagnosebericht in die Zwischenablage kopiert.");
+        notify("success", t("Diagnostics report copied to the clipboard."));
       } else {
-        notify("error", "Der Diagnosebericht konnte nicht kopiert werden.");
+        notify("error", t("The diagnostics report could not be copied."));
       }
     }
     setTimeout(() => setCopied(false), 2500);
@@ -143,18 +143,17 @@ export function DiagnosticsDialog() {
             <AlertIcon size={21} />
           </div>
           <div>
-            <h2 id="diag-title">Fehlerdiagnose</h2>
-            <p>Kontext, Rohdaten und Verlauf</p>
+            <h2 id="diag-title">{t("Error diagnostics")}</h2>
+            <p>{t("Context, raw data and history")}</p>
           </div>
-          <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Diagnose schließen">
+          <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("Close")}>
             <CloseIcon size={19} />
           </button>
         </div>
 
         <div className="diagnostics-body">
           <div className="diagnostics-note">
-            Die PP1 überträgt nur einen Fehlercode. Skitcho ergänzt den maschinennahen Kontext
-            (Zeitpunkt, Stich, Faden, Position, Rohbytes), kann aber keine Sensorursache erfinden.
+            {t("The PP1 only transmits one error code. Skitcho adds machine-near context (time, stitch, thread, position, raw bytes), but cannot invent a sensor cause.")}
           </div>
 
           {latest && help ? (
@@ -164,31 +163,31 @@ export function DiagnosticsDialog() {
                 <strong>{formatErrorCode(latest.code)} · {help.title}</strong>
               </div>
               <div className="context-grid">
-                <div><span>Zeitpunkt</span><strong>{formatTime(latest.timestamp)}</strong></div>
-                <div><span>Stich</span><strong>{latest.stitch.toLocaleString("de-DE")} / {latest.totalStitches.toLocaleString("de-DE")}</strong></div>
-                <div><span>Faden</span><strong>{latest.threadLabel ?? "–"}</strong></div>
-                <div><span>Position</span><strong>X {latest.positionX} · Y {latest.positionY}</strong></div>
-                <div><span>Status</span><strong>{statusInfo(latest.status).label}</strong></div>
-                <div><span>Vorher</span><strong>{statusInfo(latest.previousStatus).label}</strong></div>
+                <div><span>{t("Timestamp")}</span><strong>{formatTime(latest.timestamp, locale)}</strong></div>
+                <div><span>{t("Stitch")}</span><strong>{latest.stitch.toLocaleString(locale)} / {latest.totalStitches.toLocaleString(locale)}</strong></div>
+                <div><span>{t("Thread")}</span><strong>{latest.threadLabel ?? "–"}</strong></div>
+                <div><span>{t("Position")}</span><strong>X {latest.positionX} · Y {latest.positionY}</strong></div>
+                <div><span>{t("Status")}</span><strong>{statusInfo(latest.status, language).label}</strong></div>
+                <div><span>{t("Before")}</span><strong>{statusInfo(latest.previousStatus, language).label}</strong></div>
               </div>
               {help.causes?.length ? (
                 <div className="diag-causes">
-                  <span>Mögliche Ursachen</span>
+                  <span>{t("Possible causes")}</span>
                   <ul>
                     {help.causes.map((cause) => <li key={cause}>{cause}</li>)}
                   </ul>
                 </div>
               ) : null}
               <div className="raw-block">
-                <span>Rohdaten MACHINE_STATE</span>
+                <span>{t("MACHINE_STATE raw data")}</span>
                 <code>{latest.rawState ?? machineStateRaw ?? "–"}</code>
               </div>
             </section>
           ) : (
             <section className="diag-section">
-              <strong>Kein Fehler im aktuellen Sitzungsverlauf.</strong>
+              <strong>{t("No error in this session.")}</strong>
               <div className="raw-block">
-                <span>Letzter MACHINE_STATE</span>
+                <span>{t("Last MACHINE_STATE")}</span>
                 <code>{machineStateRaw ?? "–"}</code>
               </div>
             </section>
@@ -196,7 +195,7 @@ export function DiagnosticsDialog() {
 
           <section className="diag-section">
             <div className="diag-heading">
-              <span className="side-label">Geräteprotokoll (0x1301)</span>
+              <span className="side-label">{t("Device log (0x1301)")}</span>
               <button
                 type="button"
                 className="btn btn-quiet btn-small"
@@ -204,30 +203,33 @@ export function DiagnosticsDialog() {
                 disabled={busy || connection !== "connected"}
               >
                 {busy ? <span className="spinner" /> : <RefreshIcon size={14} />}
-                Vom Gerät lesen
+                {t("Read from device")}
               </button>
             </div>
             <div className="raw-block">
-              <span>Antwort (experimentell)</span>
-              <code>{deviceErrorLog ?? "Noch nicht abgefragt – das Format ist nicht offiziell dokumentiert."}</code>
+              <span>{t("Response (experimental)")}</span>
+              <code>{deviceErrorLog ?? t("Not queried yet – the format is not officially documented.")}</code>
             </div>
           </section>
 
           {errorHistory.length > 0 ? (
             <section className="diag-section">
               <div className="diag-heading">
-                <span className="side-label">Fehlerverlauf dieser Sitzung</span>
+                <span className="side-label">{t("Error history this session")}</span>
               </div>
               <ul className="error-history">
                 {errorHistory.map((entry) => {
-                  const entryHelp = errorHelp(entry.code);
+                  const entryHelp = errorHelp(entry.code, language);
                   return (
                     <li key={`${entry.timestamp}-${entry.code}`}>
-                      <span className="history-time">{formatTime(entry.timestamp)}</span>
+                      <span className="history-time">{formatTime(entry.timestamp, locale)}</span>
                       <span className="history-code">{formatErrorCode(entry.code)}</span>
                       <span className="history-copy">
-                        {entryHelp?.title ?? "Maschinenfehler"}
-                        <small>Stich {entry.stitch.toLocaleString("de-DE")}{entry.threadLabel ? ` · ${entry.threadLabel}` : ""}</small>
+                        {entryHelp?.title ?? t("Machine error")}
+                        <small>
+                          {t("Stitch")} {entry.stitch.toLocaleString(locale)}
+                          {entry.threadLabel ? ` · ${entry.threadLabel}` : ""}
+                        </small>
                       </span>
                     </li>
                   );
@@ -238,13 +240,13 @@ export function DiagnosticsDialog() {
         </div>
 
         <div className="modal-foot">
-          <span className="fineprint">Keine Daten werden über das Gerät hinaus gesendet.</span>
+          <span className="fineprint">{t("No data is sent beyond the device.")}</span>
           <div className="diag-actions">
             <button type="button" className="btn btn-quiet" onClick={() => void copyReport()}>
-              {copied ? "Kopiert" : "Bericht kopieren"}
+              {copied ? t("Copied") : t("Copy report")}
             </button>
             <button type="button" className="btn btn-soft" onClick={() => setOpen(false)}>
-              Schließen
+              {t("Close")}
             </button>
           </div>
         </div>

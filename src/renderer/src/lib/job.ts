@@ -7,6 +7,7 @@ import {
   type DesignTransform,
 } from "./transform";
 import { clampOffset, designFitsFrame, frameSizeOf } from "./layout";
+import { tr } from "../i18n/translations";
 
 /** One file inside a job. Offsets are the item centre in hoop coordinates. */
 export interface DesignItem {
@@ -131,8 +132,8 @@ export function composeItems(
     items.length === 1
       ? items[0]!.source.name
       : items.length > 1
-        ? `Auftrag aus ${items.length} Designs`
-        : "Leerer Auftrag";
+        ? tr("Job of {count} designs", { count: items.length })
+        : tr("Empty job");
 
   return {
     design: {

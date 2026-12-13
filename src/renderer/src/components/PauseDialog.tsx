@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAppStore } from "../store/useAppStore";
+import { useI18n } from "../i18n/useI18n";
 import { CloseIcon, PauseIcon, PlayIcon } from "./Icons";
 
 export function PauseDialog() {
@@ -8,6 +9,7 @@ export function PauseDialog() {
   const setOpen = useAppStore((state) => state.setShowPauseHelp);
   const pause = useAppStore((state) => state.pause);
   const pressMachineButton = useAppStore((state) => state.pressMachineButton);
+  const { t } = useI18n();
 
   useEffect(() => {
     if (!open) return;
@@ -28,31 +30,29 @@ export function PauseDialog() {
             <PauseIcon size={21} />
           </div>
           <div>
-            <h2 id="pause-title">Pausieren an der Skitch</h2>
-            <p>Sicherheitsfunktion der Maschine</p>
+            <h2 id="pause-title">{t("Stop the machine at the Skitch")}</h2>
+            <p>{t("Machine safety feature")}</p>
           </div>
-          <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="Dialog schließen">
+          <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label={t("Close")}>
             <CloseIcon size={19} />
           </button>
         </div>
 
         <div className="pause-body">
           <p>
-            Die Skitch lässt sich aus Sicherheitsgründen nicht über Bluetooth anhalten. Drücke die
-            physische <strong>Start/Pause</strong>-Taste an der Maschine. Skitcho erkennt die Pause
-            automatisch und hält die Position fest.
+            {t("The Skitch cannot be stopped over Bluetooth for safety reasons. Press the physical Start/Pause button on the machine. Skitcho detects the pause automatically and freezes the position.")}
           </p>
           <div className="machine-key-visual" aria-hidden="true">
             <span className="key-glow" />
             <span className="machine-key">
               <PauseIcon size={21} />
-              <span>Start / Pause</span>
+              <span>{t("Start / Pause")}</span>
             </span>
           </div>
           <ul className="bullet-list">
-            <li>Die Nadel bleibt in der aktuellen Stichposition.</li>
-            <li>Zum Fortsetzen am Gerät erneut Start/Pause drücken.</li>
-            <li>Bei einem Fadenfehler zuerst den Fehler beheben – Skitcho zeigt die passenden Schritte.</li>
+            <li>{t("The needle stays at the current stitch position.")}</li>
+            <li>{t("To continue, press Start/Pause on the machine again.")}</li>
+            <li>{t("For a thread error, fix it first – Skitcho shows the matching steps.")}</li>
           </ul>
           {mode === "sim" ? (
             <div className="sim-pause-actions">
@@ -65,7 +65,7 @@ export function PauseDialog() {
                 }}
               >
                 <PauseIcon size={16} />
-                Demo pausieren
+                {t("Pause demo")}
               </button>
               <button
                 type="button"
@@ -73,16 +73,16 @@ export function PauseDialog() {
                 onClick={() => void pressMachineButton()}
               >
                 <PlayIcon size={16} />
-                Gerätetaste simulieren
+                {t("Simulate machine button")}
               </button>
             </div>
           ) : null}
         </div>
 
         <div className="modal-foot">
-          <span className="fineprint">Die App kann die Maschine nicht aus der Ferne stoppen.</span>
+          <span className="fineprint">{t("The app cannot stop the machine remotely.")}</span>
           <button type="button" className="btn btn-primary" onClick={() => setOpen(false)}>
-            Verstanden
+            {t("Understood")}
           </button>
         </div>
       </div>

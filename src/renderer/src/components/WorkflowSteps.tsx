@@ -1,16 +1,18 @@
 import { currentStep, useAppStore } from "../store/useAppStore";
+import { useI18n } from "../i18n/useI18n";
 import { WORKFLOW_STEPS } from "../lib/workflow";
 import { CheckIcon } from "./Icons";
 
 export function WorkflowSteps() {
   const step = useAppStore(currentStep);
+  const { t } = useI18n();
 
   return (
     <div className="workflow">
       <div className="workflow-head">
-        <span>Einrichtung</span>
+        <span>{t("Setup")}</span>
         <span className="workflow-count">
-          Schritt {Math.min(step, 8)} von {WORKFLOW_STEPS.length}
+          {t("Step {step} of {total}", { step: Math.min(step, 8), total: WORKFLOW_STEPS.length })}
         </span>
       </div>
       <ol className="workflow-list">
@@ -23,8 +25,8 @@ export function WorkflowSteps() {
                 {state === "done" ? <CheckIcon size={13} /> : number}
               </span>
               <span className="workflow-copy">
-                <span className="workflow-label">{item.label}</span>
-                {state === "active" ? <span className="workflow-hint">{item.hint}</span> : null}
+                <span className="workflow-label">{t(item.label)}</span>
+                {state === "active" ? <span className="workflow-hint">{t(item.hint)}</span> : null}
               </span>
             </li>
           );

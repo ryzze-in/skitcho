@@ -93,19 +93,22 @@ describe("layout", () => {
 });
 
 describe("machine helpers", () => {
-  it("provides actionable error text", () => {
+  it("provides actionable error text in English and German", () => {
     expect(errorHelp(NO_ERROR)).toBeNull();
     expect(errorHelp(0x60)?.rollback).toBe(6);
-    expect(errorHelp(0x60)?.category).toBe("Oberfaden");
+    expect(errorHelp(0x60)?.category).toBe("Upper thread");
+    expect(errorHelp(0x60, "de")?.category).toBe("Oberfaden");
     expect(errorHelp(0x60)?.causes?.length).toBeGreaterThan(2);
     expect(errorHelp(0x72)?.informational).toBe(true);
-    expect(errorHelp(0x11)?.category).toBe("Maschine");
+    expect(errorHelp(0x11)?.category).toBe("Machine");
+    expect(errorHelp(0x11, "de")?.category).toBe("Maschine");
     expect(errorHelp(0x99)?.causes?.length).toBeGreaterThan(0);
     expect(errorHelp(0x99)?.title).toBeTruthy();
   });
 
   it("labels known states and formats durations", () => {
-    expect(statusInfo(0x30).label).toBe("Stickt");
+    expect(statusInfo(0x30).label).toBe("Sewing");
+    expect(statusInfo(0x30, "de").label).toBe("Stickt");
     expect(formatDuration(0)).toBe("0:00");
     expect(formatDuration(3661)).toBe("1:01:01");
   });

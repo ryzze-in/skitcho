@@ -6,6 +6,7 @@ import {
   rgbToHex,
 } from "./palettes";
 import { boundsOf, type ColorBlock, type Design, type Point } from "./types";
+import { tr } from "../../i18n/translations";
 
 const JUMPS_FOR_TRIM = 3;
 
@@ -63,7 +64,7 @@ class Builder {
   finish(colors: string[], needsEnd: boolean): ColorBlock[] {
     if (needsEnd && !this.ended) {
       this.note(
-        "Die Datei endet ohne Abschlussmarkierung. Möglicherweise fehlt das Ende des Designs.",
+        tr("The file ends without an end marker. The design may be incomplete."),
       );
     }
     const result: ColorBlock[] = [];
@@ -181,7 +182,7 @@ function makeDesign(
     0,
   );
   if (stitchCount === 0) {
-    throw new Error("Die Stickdatei enthält keine Stiche.");
+    throw new Error(tr("The embroidery file contains no stitches."));
   }
   return {
     name: name || "Unbenannt",
@@ -266,7 +267,7 @@ function readPec(
   const labelAt = start + 3;
   const name = ascii(data, labelAt, 16);
   const ccAt = labelAt + 16 + 0xf + 2 + 0xc;
-  if (ccAt >= data.length) throw new Error("Die PEC-Kopfzeile ist unvollständig.");
+  if (ccAt >= data.length) throw new Error(tr("PEC header is incomplete."));
   const colorChanges = data[ccAt]!;
   const countColors = Math.max(1, Math.min(256, colorChanges + 1));
   const paletteIndices: number[] = [];
@@ -353,10 +354,10 @@ function readPec(
 }
 
 export function readPes(data: Uint8Array): Design {
-  if (ascii(data, 0, 4) !== "#PES") throw new Error("Das ist keine PES-Datei.");
+  if (ascii(data, 0, 4) !== "#PES") throw new Error(tr("This is not a PES file."));
   const offset = readI32LE(data, 8);
   if (offset <= 0 || offset >= data.length) {
-    throw new Error("Die PES-Datei hat einen ungültigen PEC-Zeiger.");
+    throw new Error(tr("PES header has an invalid PEC pointer."));
   }
   return readPec(data, offset, "PES", readPesThreadTable(data));
 }
@@ -369,7 +370,7 @@ export function readPecFile(data: Uint8Array): Design {
 const DST_DEFAULT = DEFAULT_COLORS;
 
 function readDst(data: Uint8Array): Design {
-  if (data.length < 512) throw new Error("Die DST-Datei ist zu kurz.");
+  if (data.length < 512) throw new Error(tr("The DST file is too short."));
   const header = new TextDecoder("latin1").decode(data.subarray(0, 512));
   let name = "";
   const headerColors: string[] = [];
@@ -492,10 +493,10 @@ function readExpLike(
 }
 
 function readJef(data: Uint8Array): Design {
-  if (data.length < 128) throw new Error("Die JEF-Datei ist zu kurz.");
+  if (data.length < 128) throw new Error(tr("The JEF file is too short."));
   const offset = readI32LE(data, 0);
   if (offset <= 0 || offset >= data.length) {
-    throw new Error("Die JEF-Datei hat einen ungültigen Datenzeiger.");
+    throw new Error(tr("The JEF file has an invalid data pointer."));
   }
   const colorCount = Math.max(0, Math.min(256, readI32LE(data, 24)));
   const colors: string[] = [];
@@ -533,11 +534,11 @@ export function readDesign(data: Uint8Array, fileName: string): Design {
     case "phx":
     case "phc":
       throw new Error(
-        "PHX/PHC ist ein geschütztes Brother-Format. Bitte exportiere das Design als PES.",
+        tr("PHX/PHC is a proprietary Brother format. Please export as PES."),
       );
     default:
       throw new Error(
-        "Nicht unterstütztes Format. Skitcho liest PES, PEC, DST, EXP und JEF.",
+        tr("Unsupported format. Skitcho reads PES, PEC, DST, EXP and JEF."),
       );
   }
   return { ...design, name: design.name || fileName.replace(/\.[^.]+$/, "") };

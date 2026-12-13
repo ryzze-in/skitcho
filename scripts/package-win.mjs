@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /**
@@ -8,9 +9,10 @@ import { join, resolve } from "node:path";
  * the app icon and version info. This script therefore:
  *   1. packages the app without resource editing,
  *   2. patches Skitcho.exe with resedit-cli (icon, version, product name),
- *   3. builds NSIS/portable from the patched directory.
+ *   3. builds the standalone portable exe from the patched directory.
  *
- * Result: signed-free, correctly branded installers without requiring admin.
+ * Result: one signed-free, correctly branded standalone executable without
+ * requiring admin rights.
  */
 
 const root = resolve(".");
@@ -49,7 +51,7 @@ const runNodeBin = (packageName, args) => {
 const remove = (path) => rmSync(path, { recursive: true, force: true });
 
 if (!existsSync(join(root, "build", "icon.ico"))) {
-  console.error("build/icon.ico fehlt. Bitte zuerst `npm run icons` ausführen.");
+  console.error("build/icon.ico is missing. Run `npm run icons` first.");
   process.exit(1);
 }
 
@@ -68,7 +70,7 @@ runNodeBin("electron-builder", [
 
 const unpacked = join(release, "win-unpacked");
 if (!existsSync(join(unpacked, "Skitcho.exe"))) {
-  console.error("release/win-unpacked/Skitcho.exe wurde nicht erzeugt.");
+  console.error("release/win-unpacked/Skitcho.exe was not created.");
   process.exit(1);
 }
 
@@ -100,8 +102,8 @@ runNodeBin("resedit-cli", [
 ]);
 renameSync(patched, exe);
 
-console.log("\n[3/3] Building installer and portable exe …");
-const targets = process.argv.includes("--portable-only") ? ["portable"] : ["nsis", "portable"];
+console.log("\n[3/3] Building standalone exe ...");
+const targets = ["portable"];
 runNodeBin("electron-builder", [
   "--win",
   ...targets,
@@ -122,26 +124,25 @@ const copyPublished = (source, target) => {
   } catch (error) {
     allCopied = false;
     console.warn(
-      `  ! ${target} ist gerade in Benutzung. Das neue Artefakt bleibt unter ${source}.`,
+      `  ! ${target} is currently in use. The new artifact remains at ${source}.`,
     );
     return false;
   }
 };
-for (const name of ["latest.yml"]) {
-  const from = join(finalOut, name);
-  if (existsSync(from)) copyPublished(from, join(release, name));
-}
-for (const entry of ["Skitcho-Setup-" + version + ".exe", "Skitcho-" + version + "-portable.exe"]) {
+for (const entry of ["Skitcho-" + version + ".exe"]) {
   const from = join(finalOut, entry);
   if (existsSync(from)) {
     if (copyPublished(from, join(release, entry))) {
       console.log(`  • ${entry} (${(statSync(from).size / 1024 / 1024).toFixed(1)} MB)`);
+      const checksum = createHash("sha256")
+        .update(readFileSync(from))
+        .digest("hex");
+      writeFileSync(
+        join(release, "SHA256SUMS-" + version + ".txt"),
+        `${checksum}  ${entry}\n`,
+      );
     }
   }
-}
-for (const file of ["Skitcho-Setup-" + version + ".exe.blockmap"]) {
-  const from = join(finalOut, file);
-  if (existsSync(from)) copyPublished(from, join(release, file));
 }
 
 if (allCopied) {
@@ -149,7 +150,7 @@ if (allCopied) {
   remove(finalOut);
 } else {
   console.warn(
-    `\nEinige Dateien waren gesperrt. Die frischen Builds liegen in ${finalOut}; bitte die laufende Skitcho-Instanz schließen und erneut kopieren.`,
+    `\nSome files were locked. The fresh builds are in ${finalOut}; close the running Skitcho instance and copy them again.`,
   );
 }
-console.log(`\nFertig. Artefakte liegen in ${release}`);
+console.log(`\nDone. Artifacts are in ${release}`);

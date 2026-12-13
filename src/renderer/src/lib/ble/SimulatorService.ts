@@ -10,6 +10,7 @@ import {
 import type { PenData } from "../formats/pen";
 import type { Layout } from "../layout";
 import type { MachineDriver } from "./MachineDriver";
+import { tr } from "../../i18n/translations";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -156,7 +157,7 @@ export class SimulatorService implements MachineDriver {
   }
 
   async startSewing(): Promise<void> {
-    if (!this.pen) throw new Error("Es ist kein Design auf der Maschine.");
+    if (!this.pen) throw new Error(tr("No design is loaded on the machine."));
     this.status = MachineStatus.SewingWait;
     await sleep(800);
     if (!this.connected) return;
@@ -165,7 +166,7 @@ export class SimulatorService implements MachineDriver {
   }
 
   async resumeSewing(): Promise<void> {
-    if (!this.pen) throw new Error("Es ist kein Design auf der Maschine.");
+    if (!this.pen) throw new Error(tr("No design is loaded on the machine."));
     this.status = MachineStatus.Sewing;
     this.startTimer();
   }

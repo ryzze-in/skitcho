@@ -1,7 +1,7 @@
 {
   "name": "skitcho",
   "productName": "Skitcho",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Standalone Windows controller for the Brother Skitch PP1 (Bluetooth upload, live preview, progress monitoring)",
   "author": "ryzze.in",
   "license": "Apache-2.0",
@@ -14,7 +14,6 @@
     "test": "vitest run",
     "build": "npm run typecheck && electron-vite build",
     "dist": "npm run build && node scripts/package-win.mjs",
-    "dist:portable": "npm run build && node scripts/package-win.mjs --portable-only",
     "icons": "python scripts/make_icon.py",
     "ui:smoke": "node scripts/ui-smoke.mjs"
   },

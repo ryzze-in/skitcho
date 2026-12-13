@@ -1,3 +1,7 @@
+import type { Language } from "./preferences";
+import { ERROR_HELP_EN, ERROR_HELP_EN_FALLBACK } from "./errorHelp.en";
+import { STATUS_INFO_EN } from "./statusInfo.en";
+
 export const MachineStatus = {
   Initial: 0x00,
   LowerThread: 0x01,
@@ -177,7 +181,16 @@ const STATUS_INFO: Record<number, StatusInfo> = {
   },
 };
 
-export function statusInfo(status: number): StatusInfo {
+export function statusInfo(status: number, language: Language = "en"): StatusInfo {
+  if (language === "en") {
+    return (
+      STATUS_INFO_EN[status] ?? {
+        label: "Unknown state",
+        hint: `The machine reports status 0x${status.toString(16).padStart(2, "0")}.`,
+        tone: "neutral",
+      }
+    );
+  }
   return (
     STATUS_INFO[status] ?? {
       label: "Unbekannter Zustand",
@@ -420,7 +433,7 @@ const UNKNOWN_ERROR_META: ErrorMeta = {
 };
 
 /** Error codes from Artspira, translated and documented by the ZigZag project. */
-function errorHelpBase(code: number): ErrorHelp | null {
+function errorHelpDeBase(code: number): ErrorHelp | null {
   if (code === NO_ERROR) return null;
   const fallback: ErrorHelp = {
     title: "Maschinenfehler",
@@ -578,8 +591,8 @@ function errorHelpBase(code: number): ErrorHelp | null {
 
 
 /** Error codes with likely causes and a human category. */
-export function errorHelp(code: number): ErrorHelp | null {
-  const help = errorHelpBase(code);
+function errorHelpDe(code: number): ErrorHelp | null {
+  const help = errorHelpDeBase(code);
   if (!help) return null;
   const meta =
     ERROR_META[code] ??
@@ -589,6 +602,14 @@ export function errorHelp(code: number): ErrorHelp | null {
     causes: meta.causes,
     category: meta.category,
   };
+}
+
+export function errorHelp(code: number, language: Language = "en"): ErrorHelp | null {
+  if (code === NO_ERROR) return null;
+  if (language === "en") {
+    return ERROR_HELP_EN[code] ?? ERROR_HELP_EN_FALLBACK;
+  }
+  return errorHelpDe(code);
 }
 
 export function formatErrorCode(code: number): string {

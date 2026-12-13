@@ -65,6 +65,17 @@ import {
   saveStoredJob,
   type StoredJob,
 } from "../lib/storage";
+import { autoTranslate, setRuntimeLanguage, tr } from "../i18n/translations";
+import {
+  applyLanguage,
+  applyTheme,
+  loadLanguage,
+  loadTheme,
+  saveLanguage,
+  saveTheme,
+  type Language,
+  type Theme,
+} from "../lib/preferences";
 
 export type ConnectionState = "disconnected" | "connecting" | "connected";
 export type Mode = "ble" | "sim" | null;
@@ -85,6 +96,8 @@ export interface DeviceChoice {
 interface AppState {
   initialized: boolean;
   appVersion: string;
+  theme: Theme;
+  language: Language;
   mode: Mode;
   connection: ConnectionState;
   deviceLabel: string;
@@ -160,10 +173,16 @@ interface AppState {
   dismissToast: () => void;
   setShowHelp: (open: boolean) => void;
   setShowPauseHelp: (open: boolean) => void;
+  setTheme: (theme: Theme) => void;
+  toggleTheme: () => void;
+  setLanguage: (language: Language) => void;
   setShowDiagnostics: (open: boolean) => void;
   readDeviceErrorLog: () => Promise<void>;
   simulateError: (code: number) => void;
 }
+
+setRuntimeLanguage(loadLanguage());
+applyLanguage(loadLanguage());
 
 let driver: MachineDriver | null = null;
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -181,17 +200,17 @@ function humanizeError(error: unknown): string {
   if (error instanceof BluetoothUnavailableError) return error.message;
   if (error instanceof Error) {
     if (error.name === "NotFoundError") {
-      return "Keine Skitch ausgewählt. Bitte Bluetooth-Taste am Gerät lange drücken und erneut suchen.";
+      return tr("No Skitch selected. Hold the Bluetooth button and search again.");
     }
     if (error.name === "NetworkError") {
-      return "Die Bluetooth-Verbindung ist fehlgeschlagen. Ist die Skitch eingeschaltet und in Reichweite?";
+      return tr("Bluetooth connection failed. Is the Skitch switched on and in range?");
     }
     if (/cancel|abgebrochen/i.test(error.message)) {
-      return "Verbindung abgebrochen.";
+      return tr("Connection cancelled.");
     }
     return error.message;
   }
-  return "Unbekannter Fehler.";
+  return tr("Unknown error.");
 }
 
 function stopPoll(): void {
@@ -212,7 +231,8 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export const useAppStore = create<AppState>((set, get) => {
   const notify = (kind: ToastKind, message: string): void => {
     if (toastTimer) clearTimeout(toastTimer);
-    const toast = { id: Date.now(), kind, message };
+    const localized = autoTranslate(message);
+    const toast = { id: Date.now(), kind, message: localized };
     set({ toast });
     toastTimer = setTimeout(() => {
       if (get().toast?.id === toast.id) set({ toast: null });
@@ -394,7 +414,7 @@ export const useAppStore = create<AppState>((set, get) => {
       fileName:
         working.length === 1
           ? working[0]!.fileName
-          : `Auftrag aus ${working.length} Designs`,
+          : tr("Job of {count} designs", { count: working.length }),
       fileSize: working.reduce((sum, item) => sum + item.fileSize, 0),
       frame: targetFrame,
       uploadState,
@@ -524,8 +544,8 @@ export const useAppStore = create<AppState>((set, get) => {
     notify(
       "success",
       sources.length === 1
-        ? `${sources[0]!.fileName} zum Auftrag hinzugefügt.`
-        : `${sources.length} Designs zum Auftrag hinzugefügt.`,
+        ? tr("{name} added to the job.", { name: sources[0]!.fileName })
+        : tr("{count} designs added to the job.", { count: sources.length }),
     );
     return true;
   };
@@ -592,7 +612,7 @@ export const useAppStore = create<AppState>((set, get) => {
           pickerOpen: false,
           pickerSelecting: false,
           busy: false,
-          connectionError: "Die Bluetooth-Verbindung zur Skitch wurde getrennt.",
+          connectionError: tr("Connection to the Skitch was lost."),
         });
         notify("error", "Die Verbindung zur Skitch wurde getrennt.");
       });
@@ -644,8 +664,8 @@ export const useAppStore = create<AppState>((set, get) => {
         notify(
           "info",
           state.status === MachineStatus.Sewing
-            ? "Laufender Auftrag wiederhergestellt. Live-Vorschau aktiv."
-            : "Letzter Auftrag wiederhergestellt.",
+            ? tr("Running job restored. Live preview active.")
+            : tr("Last job restored."),
         );
       } else {
         lastJob = null;
@@ -674,7 +694,9 @@ export const useAppStore = create<AppState>((set, get) => {
 
   return {
     initialized: false,
-    appVersion: "0.1.0",
+    appVersion: "0.5.0",
+    theme: loadTheme(),
+    language: loadLanguage(),
     mode: null,
     connection: "disconnected",
     deviceLabel: "Brother Skitch",
@@ -863,7 +885,9 @@ export const useAppStore = create<AppState>((set, get) => {
           if (!designFitsFrame(design.bounds, FRAME_100)) {
             notify(
               "error",
-              `${file.fileName}: Das Design ist zu groß (maximal 100 × 100 mm).`,
+              tr("{name}: The design is too large (max. 100 × 100 mm).", {
+                name: file.fileName,
+              }),
             );
             continue;
           }
@@ -1247,8 +1271,8 @@ export const useAppStore = create<AppState>((set, get) => {
         notify(
           "info",
           target <= 0
-            ? "Die Nadel steht bereits am Anfang des Designs."
-            : "Die Nadel steht bereits am Ende des Designs.",
+            ? tr("The needle is already at the start of the design.")
+            : tr("The needle is already at the end of the design."),
         );
         return;
       }
@@ -1257,7 +1281,14 @@ export const useAppStore = create<AppState>((set, get) => {
         await driver.setStitchIndex(target);
         const progress = await driver.getProgress();
         set({ progress, busy: false });
-        notify("info", `Stichposition auf ${target.toLocaleString("de-DE")} gesetzt.`);
+        notify(
+          "info",
+          tr("Stitch position set to {target}.", {
+            target: target.toLocaleString(
+              get().language === "de" ? "de-DE" : "en-US",
+            ),
+          }),
+        );
       } catch (error) {
         set({ busy: false });
         notify("error", humanizeError(error));
@@ -1297,6 +1328,26 @@ export const useAppStore = create<AppState>((set, get) => {
 
     setShowHelp: (open: boolean) => set({ showHelp: open }),
     setShowPauseHelp: (open: boolean) => set({ showPauseHelp: open }),
+
+    setTheme: (theme: Theme) => {
+      saveTheme(theme);
+      applyTheme(theme);
+      set({ theme });
+    },
+
+    toggleTheme: () => {
+      const theme = get().theme === "dark" ? "light" : "dark";
+      saveTheme(theme);
+      applyTheme(theme);
+      set({ theme });
+    },
+
+    setLanguage: (language: Language) => {
+      saveLanguage(language);
+      setRuntimeLanguage(language);
+      applyLanguage(language);
+      set({ language });
+    },
     setShowDiagnostics: (open: boolean) => set({ showDiagnostics: open }),
 
     readDeviceErrorLog: async () => {
@@ -1338,7 +1389,7 @@ export const useAppStore = create<AppState>((set, get) => {
             code,
           ]),
         });
-        notify("error", "Testfehler ausgelöst: Oberfaden gerissen.");
+        notify("error", tr("Test error triggered: upper thread broke."));
       }
     },
   };

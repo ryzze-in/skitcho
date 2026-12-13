@@ -1,0 +1,207 @@
+import type { ErrorHelp } from "./machine";
+
+const internal: ErrorHelp = {
+  title: "Restart the machine",
+  description: "Something went wrong inside the machine.",
+  category: "Machine",
+  causes: [
+    "Internal error in the machine controller",
+    "Mechanics or motor was blocked",
+    "Power supply was briefly interrupted",
+    "Firmware or a sensor reacted unexpectedly",
+  ],
+  steps: [
+    "Switch the machine off and on again.",
+    "If it happens again, note the error code and contact Brother support with the diagnostics report.",
+  ],
+};
+
+export const ERROR_HELP_EN: Record<number, ErrorHelp> = {
+  0x00: {
+    title: "Needle down",
+    description: "The needle needs to be up before the machine can continue.",
+    category: "Machine",
+    causes: ["The needle is still down", "The previous stop was not finished with the needle raised"],
+    steps: ["Press the needle position button to raise the needle."],
+  },
+  0x01: {
+    title: "Safety error",
+    description: "The machine detected a mechanical blockage or a safety issue.",
+    category: "Safety",
+    causes: [
+      "Thread has wrapped around the needle or bobbin case",
+      "Bobbin case is not seated correctly or is damaged",
+      "Needle hits the hoop, fabric edge or stabilizer",
+      "Fabric is too thick, hooped too high, or the hoop is hitting something",
+      "Needle is bent or not inserted correctly",
+    ],
+    steps: [
+      "Remove the thread above the fabric and take out the needle.",
+      "Remove the thread below the fabric and clean the bobbin case.",
+      "Check the bobbin case for scratches or damage.",
+      "Insert the embroidery needle again.",
+      "Check that the bobbin is inserted correctly.",
+      "Press Accept on the machine.",
+    ],
+  },
+  0x02: {
+    title: "Bobbin winder stop",
+    description: "The bobbin winder's safety device stopped it.",
+    category: "Bobbin winder",
+    causes: ["Thread is tangled in the bobbin winder", "Bobbin shaft is blocked"],
+    steps: ["Check whether the thread is tangled."],
+  },
+  0x03: {
+    title: "Bobbin winder problem",
+    description: "There is a problem with the bobbin thread.",
+    category: "Bobbin winder",
+    causes: ["Bobbin shaft is not pushed forward", "Bobbin is not seated correctly on the shaft"],
+    steps: ["Slide the bobbin winder shaft toward the front."],
+  },
+  0x10: internal,
+  0x11: internal,
+  0x12: internal,
+  0x13: internal,
+  0x14: internal,
+  0x15: internal,
+  0x16: internal,
+  0x17: internal,
+  0x18: internal,
+  0x19: internal,
+  0x1a: internal,
+  0x1b: internal,
+  0x1c: internal,
+  0x20: {
+    title: "Needle plate cover",
+    description: "The needle plate cover is not seated correctly.",
+    category: "Machine",
+    causes: ["Needle plate cover is not clicked into place", "Bobbin case is not seated correctly"],
+    steps: [
+      "Refit the needle plate cover.",
+      "Check the bobbin case (correctly seated, no scratches) and close the cover.",
+    ],
+  },
+  0x21: {
+    title: "Threading lever",
+    description: "The needle threading lever is not in its rest position.",
+    category: "Machine",
+    causes: ["The needle threading lever was not returned"],
+    steps: ["Push the needle threading lever back up to its rest position."],
+  },
+  0x60: {
+    title: "Upper thread broke",
+    description: "The upper thread broke or came out of the needle.",
+    category: "Upper thread",
+    causes: [
+      "Upper thread broke or slipped out of the needle",
+      "Thread is not correctly routed through the thread guides",
+      "Thread tension is too high or the thread is jammed",
+      "Needle is bent, blunt or clogged",
+      "Thread is too thick, rough or knotted",
+      "Fabric or stabilizer is too thick for the current speed",
+    ],
+    steps: [
+      "Rethread the upper thread.",
+      "If it happens again, replace the embroidery needle and rethread.",
+    ],
+    rollback: 6,
+  },
+  0x61: {
+    title: "Bobbin thread almost empty",
+    description: "The bobbin thread is running low.",
+    category: "Lower thread",
+    causes: [
+      "Bobbin is empty or almost empty",
+      "Bobbin is inserted the wrong way round",
+      "Bobbin case is dirty or damaged",
+      "Bobbin thread is tangled or jammed",
+      "Bobbin thread was not pulled up",
+    ],
+    steps: [
+      "Wind a new bobbin and insert it.",
+      "Pull the bobbin thread up before continuing.",
+    ],
+    rollback: 2,
+  },
+  0x62: {
+    title: "Upper thread at start",
+    description: "The upper thread was not caught when sewing started.",
+    category: "Upper thread",
+    causes: [
+      "Thread is not under the presser foot at the start",
+      "Thread tail is too short",
+      "Needle was not threaded completely",
+      "Fabric was moved too quickly at the start",
+    ],
+    steps: [
+      "Press Accept on the machine.",
+      "Rethread the upper thread.",
+      "If it happens again, replace the embroidery needle and rethread.",
+    ],
+    rollback: 21,
+  },
+  0x63: {
+    title: "Thread cutter problem",
+    description: "The thread cutter reports a problem.",
+    category: "Thread cutter",
+    causes: ["Thread residue blocks the cutter", "The cutter was not reset"],
+    steps: ["Press Accept on the machine."],
+  },
+  0x70: {
+    title: "Wrong hoop",
+    description: "This hoop cannot sew this design.",
+    category: "Hoop",
+    causes: ["Design is too large for the mounted hoop", "Wrong hoop selected", "Hoop is not seated correctly"],
+    steps: ["Use a hoop that fits the design."],
+  },
+  0x71: {
+    title: "No hoop",
+    description: "No embroidery hoop is attached.",
+    category: "Hoop",
+    causes: ["No hoop is mounted", "Hoop is not detected"],
+    steps: ["Attach the embroidery hoop."],
+  },
+  0x72: {
+    title: "Level the machine",
+    description: "The machine needs to find its starting position.",
+    category: "Setup",
+    causes: ["The machine needs its home position", "The hoop was still attached during homing"],
+    steps: [
+      "Remove the embroidery hoop from the machine.",
+      "Press Accept on the machine.",
+      "Wait until the arm reaches its starting position.",
+      "Attach the hoop again.",
+    ],
+    informational: true,
+  },
+  0x80: {
+    title: "Maintenance due",
+    description: "The machine recommends a service after many stitches.",
+    category: "Maintenance",
+    causes: ["The machine reached the recommended stitch count for a service"],
+    steps: ["Contact Brother service when convenient. You can continue sewing."],
+  },
+  0x98: {
+    title: "Change not possible",
+    description: "The machine refused to change the stitch position.",
+    category: "Operation",
+    causes: ["The stitch position was changed in a state where the machine does not allow it"],
+    steps: ["Try again while the machine is paused."],
+  },
+};
+
+export const ERROR_HELP_EN_FALLBACK: ErrorHelp = {
+  title: "Machine error",
+  description:
+    "The machine reported an undocumented error code. The exact cause is not transmitted – use Details & diagnostics for context and raw data.",
+  category: "Unknown",
+  causes: [
+    "The machine does not transmit a single cause for this code",
+    "Narrow down the cause using the raw data and error history",
+    "If the error persists: contact Brother service with the diagnostics report",
+  ],
+  steps: [
+    "Check the display and error number on the machine.",
+    "Switch the machine off and on again if the error persists.",
+  ],
+};

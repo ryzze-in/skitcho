@@ -10,11 +10,13 @@ import { PauseDialog } from "./components/PauseDialog";
 import { DiagnosticsDialog } from "./components/DiagnosticsDialog";
 import { Toast } from "./components/Toast";
 import { useAppStore } from "./store/useAppStore";
+import { useI18n } from "./i18n/useI18n";
 import { UploadIcon } from "./components/Icons";
 
 export default function App() {
   const init = useAppStore((state) => state.init);
   const addDesignFiles = useAppStore((state) => state.addDesignFiles);
+  const { t } = useI18n();
   const [dragOver, setDragOver] = useState(false);
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export default function App() {
             <span className="drop-icon">
               <UploadIcon size={32} />
             </span>
-            <strong>Stickdatei ablegen</strong>
+            <strong>{t("Drop embroidery file(s)")}</strong>
             <span>PES, PEC, DST, EXP oder JEF</span>
           </div>
         </div>

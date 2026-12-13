@@ -35,16 +35,22 @@ import { itemTransformedDesign, transformDesign } from "../lib/job";
 import { IDENTITY_TRANSFORM } from "../lib/transform";
 import { OpenFileButton } from "./OpenFileButton";
 import { transformLabel } from "../lib/transform";
+import { useI18n } from "../i18n/useI18n";
 
-function visibleColor(hex: string): string {
+function visibleColor(hex: string, theme: "light" | "dark"): string {
   const value = hex.replace("#", "");
   if (value.length !== 6) return hex;
   const r = parseInt(value.slice(0, 2), 16);
   const g = parseInt(value.slice(2, 4), 16);
   const b = parseInt(value.slice(4, 6), 16);
   const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  if (luminance >= 0.23) return hex;
-  const mix = (channel: number) => Math.round(channel + (255 - channel) * 0.48);
+  if (theme === "dark") {
+    if (luminance >= 0.23) return hex;
+    const mix = (channel: number) => Math.round(channel + (255 - channel) * 0.48);
+    return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
+  }
+  if (luminance <= 0.72) return hex;
+  const mix = (channel: number) => Math.round(channel * 0.66);
   return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`;
 }
 
@@ -54,6 +60,7 @@ export function Preview() {
   const frame = useAppStore((state) => state.frame);
   const sewn = useAppStore(sewnDesignIndex);
   const connection = useAppStore((state) => state.connection);
+  const theme = useAppStore((state) => state.theme);
   const mode = useAppStore((state) => state.mode);
   const status = useAppStore((state) => state.status);
   const machineError = useAppStore((state) => state.machineError);
@@ -67,6 +74,7 @@ export function Preview() {
   const centerDesign = useAppStore((state) => state.centerDesign);
   const setFrame = useAppStore((state) => state.setFrame);
   const loadDemoDesign = useAppStore((state) => state.loadDemoDesign);
+  const { t, language, locale } = useI18n();
   const items = useAppStore((state) => state.items);
   const selectedItemId = useAppStore((state) => state.selectedItemId);
   const selectDesignItem = useAppStore((state) => state.selectDesignItem);
@@ -144,26 +152,31 @@ export function Preview() {
 
     // Hoop shadow and body.
     context.save();
-    context.shadowColor = "rgba(0, 0, 0, 0.55)";
+    context.shadowColor = theme === "light" ? "rgba(35, 30, 20, 0.18)" : "rgba(0, 0, 0, 0.55)";
     context.shadowBlur = 36;
     context.shadowOffsetY = 16;
     context.beginPath();
     context.roundRect(left - 10, top - 10, size + 20, size + 20, radius + 8);
-    context.fillStyle = "#10151d";
+    context.fillStyle = theme === "light" ? "#fffdf8" : "#10151d";
     context.fill();
     context.restore();
 
     context.beginPath();
     context.roundRect(left - 10, top - 10, size + 20, size + 20, radius + 8);
-    context.strokeStyle = "rgba(146, 238, 204, 0.28)";
+    context.strokeStyle = theme === "light" ? "rgba(20, 24, 30, 0.18)" : "rgba(146, 238, 204, 0.28)";
     context.lineWidth = 1.2;
     context.stroke();
 
     context.beginPath();
     context.roundRect(left, top, size, size, radius);
     const fill = context.createLinearGradient(left, top, left + size, top + size);
-    fill.addColorStop(0, "#0e131a");
-    fill.addColorStop(1, "#0b0f15");
+    if (theme === "light") {
+      fill.addColorStop(0, "#fbf8f1");
+      fill.addColorStop(1, "#f3efe6");
+    } else {
+      fill.addColorStop(0, "#0e131a");
+      fill.addColorStop(1, "#0b0f15");
+    }
     context.fillStyle = fill;
     context.fill();
     context.clip();
@@ -171,7 +184,7 @@ export function Preview() {
     // 10 mm grid and center axes.
     const step = 100 * scale;
     context.lineWidth = 1;
-    context.strokeStyle = "rgba(255, 255, 255, 0.035)";
+    context.strokeStyle = theme === "light" ? "rgba(20, 24, 30, 0.07)" : "rgba(255, 255, 255, 0.035)";
     context.beginPath();
     for (let x = cx + step; x < left + size; x += step) {
       context.moveTo(x, top);
@@ -191,7 +204,7 @@ export function Preview() {
     }
     context.stroke();
 
-    context.strokeStyle = "rgba(146, 238, 204, 0.09)";
+    context.strokeStyle = theme === "light" ? "rgba(20, 24, 30, 0.13)" : "rgba(146, 238, 204, 0.09)";
     context.setLineDash([5, 7]);
     context.beginPath();
     context.moveTo(cx, top);
@@ -208,11 +221,11 @@ export function Preview() {
       const drawPass = (sewnPass: boolean) => {
         let pointIndex = 0;
         design.blocks.forEach((block) => {
-          const color = visibleColor(block.color);
+          const color = visibleColor(block.color, theme);
           context.beginPath();
           context.strokeStyle = color;
           context.lineWidth = sewnPass ? 1.3 : 1;
-          context.globalAlpha = sewnPass ? 0.98 : 0.2;
+          context.globalAlpha = sewnPass ? 0.98 : theme === "light" ? 0.32 : 0.2;
           for (const run of block.runs) {
             let previous = run.points[0];
             if (!previous) continue;
@@ -248,14 +261,18 @@ export function Preview() {
         const y2 = toY(transformed.bounds.maxY + dy);
         const selected = item.id === (selectedItemId ?? items[0]?.id);
         context.strokeStyle = selected
-          ? "rgba(124, 240, 198, 0.75)"
-          : "rgba(255, 255, 255, 0.13)";
+          ? theme === "light"
+            ? "rgba(13, 141, 104, 0.82)"
+            : "rgba(124, 240, 198, 0.75)"
+          : theme === "light"
+            ? "rgba(20, 24, 30, 0.22)"
+            : "rgba(255, 255, 255, 0.13)";
         context.lineWidth = selected ? 1.4 : 1;
         context.setLineDash(selected ? [6, 5] : [3, 6]);
         context.strokeRect(x1, y1, x2 - x1, y2 - y1);
         if (selected) {
           context.setLineDash([]);
-          context.fillStyle = "rgba(124, 240, 198, 0.9)";
+          context.fillStyle = theme === "light" ? "rgba(13, 141, 104, 0.9)" : "rgba(124, 240, 198, 0.9)";
           context.font = "600 9px 'Segoe UI Variable Text', 'Segoe UI', sans-serif";
           const name = item.fileName.replace(/\.[^.]+$/, "");
           context.fillText(name, x1 + 3, Math.max(top + 11, y1 - 6));
@@ -268,16 +285,16 @@ export function Preview() {
     context.restore();
     context.beginPath();
     context.roundRect(left, top, size, size, radius);
-    context.strokeStyle = "rgba(255, 255, 255, 0.08)";
+    context.strokeStyle = theme === "light" ? "rgba(20, 24, 30, 0.14)" : "rgba(255, 255, 255, 0.08)";
     context.lineWidth = 1;
     context.stroke();
-    context.fillStyle = "rgba(255, 255, 255, 0.28)";
+    context.fillStyle = theme === "light" ? "rgba(20, 24, 30, 0.48)" : "rgba(255, 255, 255, 0.28)";
     context.font = "600 11px 'Segoe UI Variable Text', 'Segoe UI', sans-serif";
     context.fillText(`${frameSize / 10} mm`, left, top - 20);
     context.textAlign = "right";
-    context.fillText(mode === "sim" ? "DEMO" : "STICKBEREICH", left + size, top - 20);
+    context.fillText(mode === "sim" ? t("Demo") : t("EMBROIDERY AREA"), left + size, top - 20);
     context.textAlign = "left";
-  }, [design, placement, frameSize, sewn, transform, view, mode, items, selectedItemId]);
+  }, [design, placement, frameSize, sewn, transform, view, mode, items, selectedItemId, theme, t]);
 
   const dot = (() => {
     if (connection !== "connected" || transform.scale <= 0) return null;
@@ -297,28 +314,42 @@ export function Preview() {
     };
   })();
 
-  const info = statusInfo(status);
   const needsHoming = status === MachineStatus.Initial || machineError === 0x72;
+  const info = statusInfo(status, language);
   const hint = (() => {
-    if (uploadState === "uploading") return `Design wird übertragen – ${uploadProgress} %`;
-    if (connection !== "connected") return "Offline-Vorschau. Verbinde die Skitch, um zu sticken.";
-    if (needsHoming) return "Rahmen abnehmen und die Accept-Taste am Gerät drücken.";
-    if (!design) return "Öffne eine Stickdatei oder lade die Beispiel-Blume.";
-    if (foreignPattern) return "Auf der Maschine liegt ein anderes Design. Übertrage dein Design, um die Vorschau zu synchronisieren.";
-    if (uploadState !== "done") return "Ziehe das Design an die gewünschte Position und übertrage es dann.";
-    if (canResume(status)) return "Pausiert. Am Gerät Start/Pause drücken oder „Weitersticken“ wählen.";
+    if (uploadState === "uploading") {
+      return t("Transferring design - {progress} %", { progress: uploadProgress });
+    }
+    if (connection !== "connected") return t("Offline preview. Connect the Skitch to embroider.");
+    if (needsHoming) return t("Remove the hoop and press Accept on the machine.");
+    if (!design) return t("Open an embroidery file or load the demo flower.");
+    if (foreignPattern) {
+      return t("A different design is loaded on the machine. Send yours to sync the preview.");
+    }
+    if (uploadState !== "done") {
+      return t("Drag the design to the desired position, then transfer it.");
+    }
+    if (canResume(status)) {
+      return t("Paused. Press Start/Pause on the machine or choose Resume.");
+    }
     if (status === MachineStatus.Sewing) {
       const total = patternInfo.totalStitches || design.stitchCount;
-      return `Live · Stich ${progress.currentStitch.toLocaleString("de-DE")} von ${total.toLocaleString("de-DE")} · Faden ${currentThread + 1}`;
+      return t("Live · stitch {current} of {total} · thread {thread}", {
+        current: progress.currentStitch.toLocaleString(locale),
+        total: total.toLocaleString(locale),
+        thread: currentThread + 1,
+      });
     }
     if (canStart(status) && status === MachineStatus.MaskTraceComplete) {
-      return "Rahmenprüfung erfolgreich. Jetzt am Gerät oder in der App starten.";
+      return t("Hoop check successful. Start the job on the machine or in the app.");
     }
     if (canMaskTrace(status, progress.currentStitch > 0)) {
-      return "Rahmen prüfen, damit die Maschine den Stickbereich abfahren kann.";
+      return t("Run the hoop check so the machine can trace the embroidery area.");
     }
-    if (status === MachineStatus.SewingComplete) return "Fertig gestickt. Rahmen abnehmen oder erneut starten.";
-    return info.hint;
+    if (status === MachineStatus.SewingComplete) {
+      return t("Finished. Remove the hoop or start again.");
+    }
+    return t(info.hint);
   })();
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -427,14 +458,14 @@ export function Preview() {
     <div className="preview-card">
       <div className="preview-toolbar">
         <div className="frame-select">
-          <span className="toolbar-label">Rahmen</span>
+          <span className="toolbar-label">{t("Hoop")}</span>
           <div className="segmented">
             <button
               type="button"
               className={frame === FRAME_70 ? "seg active" : "seg"}
               onClick={() => setFrame(FRAME_70)}
               disabled={!fits70}
-              title={!fits70 ? "Design passt nicht in den 70-mm-Rahmen" : undefined}
+              title={!fits70 ? t("The design does not fit the 70 mm hoop") : undefined}
             >
               70 <span>mm</span>
             </button>
@@ -450,14 +481,18 @@ export function Preview() {
         </div>
         <div className="placement-note">
           <StitchIcon size={16} />
-          <span>{items.length > 1 ? "Design wählen und im Rahmen ziehen" : "Design im Rahmen ziehen"}</span>
+          <span>
+            {items.length > 1
+              ? t("Select a design and drag it in the hoop")
+              : t("Drag the design in the hoop")}
+          </span>
         </div>
         <button
           type="button"
           className="btn btn-icon btn-quiet"
           onClick={centerDesign}
           disabled={!design}
-          title={items.length > 1 ? "Alle Designs gemeinsam zentrieren" : "Design mittig ausrichten"}
+          title={items.length > 1 ? t("Center all designs together") : t("Center design")}
         >
           <TargetIcon size={18} />
         </button>
@@ -465,7 +500,7 @@ export function Preview() {
 
       {design ? (
         <div className="transform-toolbar">
-          <span className="toolbar-label">Ausrichtung</span>
+          <span className="toolbar-label">{t("Alignment")}</span>
           <div className="transform-buttons">
             <button
               type="button"
@@ -473,10 +508,10 @@ export function Preview() {
               onClick={() => toggleMirror("x")}
               disabled={transformLocked}
               aria-pressed={designTransform.flipX}
-              title="Horizontal spiegeln (links ↔ rechts)"
+              title={t("Horizontal mirror (left ↔ right)")}
             >
               <FlipHorizontalIcon size={16} />
-              <span>Horizontal</span>
+              <span>{t("Horizontal")}</span>
             </button>
             <button
               type="button"
@@ -484,10 +519,10 @@ export function Preview() {
               onClick={() => toggleMirror("y")}
               disabled={transformLocked}
               aria-pressed={designTransform.flipY}
-              title="Vertikal spiegeln (oben ↕ unten)"
+              title={t("Vertical mirror (top ↕ bottom)")}
             >
               <FlipVerticalIcon size={16} />
-              <span>Vertikal</span>
+              <span>{t("Vertical")}</span>
             </button>
             <span className="tool-divider" />
             <div className={`rotation-control ${transformLocked ? "disabled" : ""}`}>
@@ -496,7 +531,7 @@ export function Preview() {
                 className="tool-icon"
                 onClick={() => rotateDesign(90)}
                 disabled={transformLocked}
-                title="Um 90° im Uhrzeigersinn drehen"
+                title={t("Rotate 90° clockwise")}
               >
                 <RotateIcon size={15} />
               </button>
@@ -509,8 +544,8 @@ export function Preview() {
                 value={Math.round(designTransform.rotation)}
                 onChange={(event) => setRotation(Number(event.target.value))}
                 disabled={transformLocked}
-                title="Frei drehen"
-                aria-label="Drehwinkel"
+                title={t("Free rotation")}
+                aria-label={t("Rotation angle")}
               />
               <span className="angle-value">
                 <input
@@ -524,29 +559,32 @@ export function Preview() {
                     if (Number.isFinite(value)) setRotation(value);
                   }}
                   disabled={transformLocked}
-                  aria-label="Drehwinkel in Grad"
+                  aria-label={t("Rotation angle in degrees")}
                 />
                 <small>°</small>
               </span>
             </div>
             <span className="tool-divider" />
-            <div className={`scale-control ${transformLocked ? "disabled" : ""}`} title="Größe in 10-%-Schritten">
+            <div className={`scale-control ${transformLocked ? "disabled" : ""}`} title={t("Size in 10% steps")}>
               <button
                 type="button"
                 className="tool-icon"
                 onClick={() => scaleDesign(-0.1)}
                 disabled={transformLocked || !canScaleDown}
-                title="Verkleinern (10 %)"
+                title={t("Decrease")}
               >
                 <MinusIcon size={15} />
               </button>
-              <span className="scale-value">{Math.round(designTransform.scale * 100)}<small>%</small></span>
+              <span className="scale-value">
+                {Math.round(designTransform.scale * 100)}
+                <small>%</small>
+              </span>
               <button
                 type="button"
                 className="tool-icon"
                 onClick={() => scaleDesign(0.1)}
                 disabled={transformLocked || !canScaleUp}
-                title={canScaleUp ? "Vergrößern (10 %)" : "Maximale Größe für den 100-mm-Rahmen erreicht"}
+                title={canScaleUp ? t("Increase (10%)") : t("Maximum size for the 100 mm hoop reached")}
               >
                 <PlusIcon size={15} />
               </button>
@@ -556,19 +594,19 @@ export function Preview() {
               className="tool-chip tool-reset"
               onClick={resetDesignTransform}
               disabled={transformLocked || isIdentityTransform}
-              title="Alle Spiegelungen, Drehungen und Skalierungen zurücksetzen"
+              title={t("Reset all mirrors, rotations and scaling")}
             >
               <ResetIcon size={15} />
-              <span>Zurücksetzen</span>
+              <span>{t("Reset")}</span>
             </button>
           </div>
-          <span className="transform-state">{transformLabel(designTransform)}</span>
+          <span className="transform-state">{transformLabel(designTransform, t)}</span>
         </div>
       ) : null}
 
       {items.length > 0 ? (
         <div className="job-strip">
-          <span className="toolbar-label">Designs</span>
+          <span className="toolbar-label">{t("Designs")}</span>
           <div className="job-chips">
             {items.map((item, index) => {
               const active = item.id === (selectedItemId ?? items[0]?.id);
@@ -578,7 +616,7 @@ export function Preview() {
                     type="button"
                     className="job-chip-main"
                     onClick={() => selectDesignItem(item.id)}
-                    title={`${item.fileName} auswählen`}
+                    title={t("Select {name}", { name: item.fileName })}
                   >
                     <span className="job-chip-number">{index + 1}</span>
                     <span className="job-chip-name">{item.fileName}</span>
@@ -589,7 +627,7 @@ export function Preview() {
                     className="job-chip-remove"
                     onClick={() => removeDesignItem(item.id)}
                     disabled={transformLocked}
-                    title="Design aus dem Auftrag entfernen"
+                    title={t("Remove design from job")}
                   >
                     <CloseIcon size={12} />
                   </button>
@@ -598,19 +636,21 @@ export function Preview() {
             })}
           </div>
           <OpenFileButton className="tool-chip" multiple icon={false}>
-            + Design
+            {t("+ Design")}
           </OpenFileButton>
           <button
             type="button"
             className="tool-chip"
             onClick={arrangeDesigns}
             disabled={transformLocked || items.length < 2}
-            title="Alle Designs im Rahmen anordnen"
+            title={t("Arrange all designs inside the hoop")}
           >
             <GridIcon size={15} />
-            <span>Anordnen</span>
+            <span>{t("Arrange")}</span>
           </button>
-          <span className="job-count">{items.length} {items.length === 1 ? "Design" : "Designs"}</span>
+          <span className="job-count">
+            {t(items.length === 1 ? "{count} design" : "{count} designs", { count: items.length })}
+          </span>
         </div>
       ) : null}
 
@@ -618,18 +658,18 @@ export function Preview() {
         <div className="preview-alert">
           <span className="pulse-dot" />
           <div>
-            <strong>Maschine aufstellen</strong>
-            <span>Rahmen abnehmen, Accept-Taste am Gerät drücken und warten.</span>
+            <strong>{t("Set up the machine")}</strong>
+            <span>{t("Remove the hoop, press Accept on the machine and wait.")}</span>
           </div>
         </div>
       ) : null}
 
       {foreignPattern && uploadState !== "uploading" ? (
         <div className="preview-alert alert-neutral">
-          <span className="alert-badge">HINWEIS</span>
+          <span className="alert-badge">INFO</span>
           <div>
-            <strong>Anderes Design auf der Maschine</strong>
-            <span>Sende dein Design, um die Vorschau mit der Maschine zu synchronisieren.</span>
+            <strong>{t("Different design on the machine")}</strong>
+            <span>{t("Send your designs to sync the preview with the machine.")}</span>
           </div>
         </div>
       ) : null}
@@ -650,15 +690,15 @@ export function Preview() {
             <div className="empty-icon">
               <StitchIcon size={34} />
             </div>
-            <h3>Dein Stickbereich ist leer</h3>
-            <p>Öffne eine oder mehrere Brother-Dateien und kombiniere sie in einem Auftrag.</p>
+            <h3>{t("Your embroidery area is empty")}</h3>
+            <p>{t("Open one or more Brother files and combine them in a single job.")}</p>
             <div className="empty-actions">
               <OpenFileButton className="btn btn-primary" multiple>
-                <span>Stickdateien öffnen</span>
+                <span>{t("Open embroidery files")}</span>
               </OpenFileButton>
               <button type="button" className="btn btn-quiet" onClick={loadDemoDesign}>
                 <SparkleIcon size={17} />
-                Beispiel-Blume
+                {t("Demo flower")}
               </button>
             </div>
             <span className="formats">PES · PEC · DST · EXP · JEF</span>
@@ -671,7 +711,7 @@ export function Preview() {
             <span className="needle-cross cross-x" />
             <span className="needle-cross cross-y" />
             <span className="needle-core" />
-            <span className="needle-label">Stich {dot.stitch.toLocaleString("de-DE")}</span>
+            <span className="needle-label">{t("Stitch {stitch}", { stitch: dot.stitch.toLocaleString(locale) })}</span>
           </div>
         ) : null}
 
@@ -681,21 +721,21 @@ export function Preview() {
               <span className="upload-icon">
                 <UploadIcon size={24} />
               </span>
-              <strong>Design wird übertragen</strong>
+              <strong>{t("Design is being transferred")}</strong>
               <span>{uploadProgress} %</span>
               <div className="progress-track">
                 <span style={{ width: `${uploadProgress}%` }} />
               </div>
-              <small>Bitte die App und die Skitch verbunden lassen.</small>
+              <small>{t("Keep the app and the Skitch connected.")}</small>
             </div>
           </div>
         ) : null}
 
-        {mode === "sim" ? <span className="stage-badge">DEMO-MODUS</span> : null}
-        {connection === "disconnected" ? <span className="stage-badge neutral">OFFLINE-VORSCHAU</span> : null}
+        {mode === "sim" ? <span className="stage-badge">{t("DEMO MODE")}</span> : null}
+        {connection === "disconnected" ? <span className="stage-badge neutral">{t("OFFLINE PREVIEW")}</span> : null}
         {status === MachineStatus.SewingComplete ? (
           <div className="complete-badge">
-            <CheckIcon size={16} /> Fertig
+            <CheckIcon size={16} /> {t("Finished")}
           </div>
         ) : null}
       </div>
@@ -707,7 +747,7 @@ export function Preview() {
         </div>
         <div className="tiny-meta">
           {design ? <span>{formatMm(designWidth(design))} × {formatMm(designHeight(design))}</span> : null}
-          {design ? <span>{design.blocks.length} Fäden</span> : null}
+          {design ? <span>{t(design.blocks.length === 1 ? "{count} thread" : "{count} threads", { count: design.blocks.length })}</span> : null}
           <span>{ratio > 0 ? `${Math.round(ratio * 100)} %` : "0 %"}</span>
         </div>
       </div>

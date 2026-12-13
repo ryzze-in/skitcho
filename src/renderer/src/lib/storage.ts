@@ -1,4 +1,5 @@
 import type { Design } from "./formats/types";
+import { getRuntimeLanguage } from "../i18n/translations";
 import {
   createDesignItem,
   type DesignItem,
@@ -95,7 +96,7 @@ export function saveStoredJob(job: StoredJob): void {
   try {
     localStorage.setItem(JOB_KEY, JSON.stringify(job));
   } catch (error) {
-    console.warn("Der letzte Auftrag konnte nicht gespeichert werden.", error);
+    console.warn("The last job could not be saved.", error);
   }
 }
 
@@ -113,8 +114,12 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
+function currentLocale(): string {
+  return getRuntimeLanguage() === "de" ? "de-DE" : "en-US";
+}
+
 export function formatNumber(value: number): string {
-  return new Intl.NumberFormat("de-DE").format(Math.round(value));
+  return new Intl.NumberFormat(currentLocale()).format(Math.round(value));
 }
 
 export function formatDuration(seconds: number): string {
@@ -130,14 +135,14 @@ export function formatDuration(seconds: number): string {
 }
 
 export function formatClock(date: Date): string {
-  return new Intl.DateTimeFormat("de-DE", {
+  return new Intl.DateTimeFormat(currentLocale(), {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
 }
 
 export function formatMm(units: number): string {
-  return `${(units / 10).toLocaleString("de-DE", {
+  return `${(units / 10).toLocaleString(currentLocale(), {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })} mm`;
