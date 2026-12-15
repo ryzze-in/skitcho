@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo.png" alt="Skitcho logo" width="160" height="160" />
+</p>
+
 # Skitcho
 
 **Standalone Windows controller for the Brother Skitch PP1.**

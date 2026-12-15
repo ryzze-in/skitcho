@@ -124,7 +124,7 @@ button {
   padding: 0 4px 4px;
 }
 
-.brand svg {
+.brand .logo-mark {
   filter: drop-shadow(0 5px 18px rgba(66, 214, 167, 0.22));
   flex-shrink: 0;
 }
@@ -2925,7 +2925,7 @@ button {
   border-right-color: var(--line);
 }
 
-[data-theme="light"] .brand svg {
+[data-theme="light"] .brand .logo-mark {
   filter: drop-shadow(0 5px 16px rgba(15, 157, 117, 0.22));
 }
 

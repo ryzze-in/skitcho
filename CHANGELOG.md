@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-15
+
+- New Skitcho logo used for the Windows app icon, window icon, in-app branding and repository README.
+- Repository branding assets added (`docs/logo.png`, source logo in `build/logo.png`).
+
 ## 0.5.0 — 2026-12-13
 
 - Light/dark theme toggle, persisted across restarts.

@@ -694,7 +694,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
   return {
     initialized: false,
-    appVersion: "0.5.0",
+    appVersion: "0.5.1",
     theme: loadTheme(),
     language: loadLanguage(),
     mode: null,

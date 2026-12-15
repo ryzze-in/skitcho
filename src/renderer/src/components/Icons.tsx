@@ -1,6 +1,8 @@
-import type { SVGProps } from "react";
+import type { ImgHTMLAttributes, SVGProps } from "react";
+import logoUrl from "../assets/logo.png";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+type LogoProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & { size?: number };
 
 function base({ size = 20, ...props }: IconProps) {
   return {
@@ -16,36 +18,19 @@ function base({ size = 20, ...props }: IconProps) {
   };
 }
 
-export function LogoMark({ size = 36, ...props }: IconProps) {
+export function LogoMark({ size = 36, className, style, ...props }: LogoProps) {
   return (
-    <svg
+    <img
+      src={logoUrl}
       width={size}
       height={size}
-      viewBox="0 0 48 48"
-      fill="none"
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      className={className ? `logo-mark ${className}` : "logo-mark"}
+      style={{ width: size, height: size, flexShrink: 0, ...style }}
       {...props}
-    >
-      <rect x="2" y="2" width="44" height="44" rx="14" fill="url(#logo-bg)" />
-      <path
-        d="M14 15.5c6.5 0 12.5 5.2 12.5 12.4 0 3.2-1.9 5.6-4.7 5.6-2.4 0-4.1-1.7-4.1-4.2 0-2.3 1.7-3.9 3.9-3.9 3.8 0 6.7 3.3 6.7 7.2"
-        stroke="#07130f"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <path
-        d="M34.5 12.5 27 31.5"
-        stroke="#07130f"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
-      <circle cx="35.8" cy="10.5" r="1.8" fill="#07130f" />
-      <defs>
-        <linearGradient id="logo-bg" x1="4" y1="4" x2="44" y2="44">
-          <stop stopColor="#8ef5c8" />
-          <stop offset="1" stopColor="#37bfa0" />
-        </linearGradient>
-      </defs>
-    </svg>
+    />
   );
 }
 
